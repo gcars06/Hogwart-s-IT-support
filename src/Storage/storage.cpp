@@ -56,6 +56,7 @@ bool Storage::initialize(){
                 protein REAL DEFAULT 0,
                 carbs REAL DEFAULT 0,
                 fat REAL DEFAULT 0,
+                water REAL DEFAULT 0,
                 
                 UNIQUE(user_id, entry_date),
                 FOREIGN KEY(user_id) REFERENCES Users(user_id)
@@ -74,8 +75,10 @@ bool Storage::initialize(){
                 CREATE TABLE IF NOT EXISTS Goals(
                 goal_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER NOT NULL,
-                goal_text TEXT NOT NULL,
-                
+                goal_name TEXT NOT NULL,
+                goal_val REAL NOT NULL,
+
+                UNIQUE(user_id,goal_name),
                 FOREIGN KEY(user_id) REFERENCES Users(user_id)
                 );
             )";
@@ -267,18 +270,19 @@ FitnessData Storage::get_fitness(int user_id, const string& entry_date){
 }
 
 //save Nutrition function
-bool Storage::save_nutrition(int user_id, const std::string& entry_date, double calories, double protein, double carbs, double fat){
+bool Storage::save_nutrition(int user_id, const std::string& entry_date, double calories, double protein, double carbs, double fat, double water){
     if(!initialized)
         return false;
     const char* sql = R"(
-    INSERT INTO Nutrition(user_id, entry_date, calories, protein, carbs, fat)
-    VALUES(?1, ?2, max(?3, 0), max(?4, 0), max(?5, 0), max(?6, 0))
+    INSERT INTO Nutrition(user_id, entry_date, calories, protein, carbs, fat,water)
+    VALUES(?1, ?2, max(?3, 0), max(?4, 0), max(?5, 0), max(?6, 0), max(?7, 0))
 
     ON CONFLICT(user_id,entry_date)
     DO UPDATE SET calories = CASE WHEN (?3 = -1) THEN calories ELSE ?3 END,
         protein = CASE WHEN (?4 = -1) THEN protein ELSE ?4 END,
         carbs = CASE WHEN (?5 = -1) THEN carbs ELSE ?5 END,
-        fat = CASE WHEN (?6 = -1) THEN fat ELSE ?6 END;)";
+        fat = CASE WHEN (?6 = -1) THEN fat ELSE ?6 END,
+        water = CASE WHEN (?7 = -1) THEN water ELSE ?7 END;)";
 
     sqlite3_stmt* statement = nullptr;
 
@@ -293,6 +297,7 @@ bool Storage::save_nutrition(int user_id, const std::string& entry_date, double 
     sqlite3_bind_double(statement, 4, protein);
     sqlite3_bind_double(statement, 5, carbs);
     sqlite3_bind_double(statement, 6, fat);
+    sqlite3_bind_double(statement, 7, water);
 
     result = sqlite3_step(statement);
 
@@ -303,10 +308,10 @@ bool Storage::save_nutrition(int user_id, const std::string& entry_date, double 
 //getter for Nutrition data
 NutritionData Storage::get_nutrition(int user_id, const string& entry_date){
     if(!initialized)
-        return {-1,-1,-1,-1};
+        return {-1,-1,-1,-1,-1};
     //sql code for retreiving nutrition from the database
     const char* sql = R"(
-    SELECT calories, protein, carbs, fat FROM Nutrition WHERE user_id = ? AND entry_date = ?
+    SELECT calories, protein, carbs, fat, water FROM Nutrition WHERE user_id = ? AND entry_date = ?
     )";
 
     sqlite3_stmt* statement = nullptr;
@@ -314,7 +319,7 @@ NutritionData Storage::get_nutrition(int user_id, const string& entry_date){
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
 
     if(result != SQLITE_OK)
-        return {-2,-2,-2,-2};
+        return {-2,-2,-2,-2,-2};
 
     //inserting values for sql
     sqlite3_bind_int(statement, 1, user_id);
@@ -323,7 +328,7 @@ NutritionData Storage::get_nutrition(int user_id, const string& entry_date){
     //executes the sql statement
     result = sqlite3_step(statement);
     //creating nutrition data structure
-    NutritionData nutrition = {-3,-3,-3,-3};
+    NutritionData nutrition = {-3,-3,-3,-3,-3};
 
     //check if a matching record was found and retrieve it
     if(result == SQLITE_ROW){
@@ -331,6 +336,7 @@ NutritionData Storage::get_nutrition(int user_id, const string& entry_date){
         nutrition.protein = sqlite3_column_double(statement, 1);
         nutrition.carbs = sqlite3_column_double(statement, 2);
         nutrition.fat = sqlite3_column_double(statement, 3);
+        nutrition.water = sqlite3_column_double(statement, 4);
     }
 
     //cleaning up the statement
@@ -399,19 +405,17 @@ double Storage::get_hours_slept(int user_id, const std::string& entry_date){
 
     return hours;
 }
-
-//modifed by Gabriel to resolve building errors I was getting. Double check that this is correct and works as intended. (was ai generated as I was getting irritated)
-
-
-// Adds one goal to the authenticated user's goal list.
-bool Storage::save_goal(int user_id, const std::string& goal_text){
+bool Storage::save_goal(int user_id, const std::string& goal_name, double goal_val){
     if(!initialized)
         return false;
 
     // Bind both values so goal text is stored as data, not interpreted as SQL.
     const char* sql = R"(
-        INSERT INTO Goals(user_id, goal_text)
-        VALUES (?, ?))";
+        INSERT INTO Goals(user_id, goal_name, goal_val)
+        VALUES (?1, ?2, ?3)
+        
+        ON CONFLICT(user_id,goal_name)
+        DO UPDATE SET goal_val = excluded.goal_val)";
     sqlite3_stmt* statement = nullptr;
 
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
@@ -419,42 +423,42 @@ bool Storage::save_goal(int user_id, const std::string& goal_text){
         return false;
 
     sqlite3_bind_int(statement, 1, user_id);
-    sqlite3_bind_text(statement, 2, goal_text.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement, 2, goal_name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_double(statement, 3, goal_val);
+
     result = sqlite3_step(statement);
     sqlite3_finalize(statement);
     return result == SQLITE_DONE;
 }
 
-// Returns the user's goals in the order they were saved.
-vector<string> Storage::get_goals(int user_id){
-    vector<string> goals;
-    if(!initialized)
-        return goals;
+//Returns the user's goals.
+double Storage::get_goal(int user_id, const std::string& goal_name){
 
-    // Preserve insertion order so callers receive goals consistently.
+    double goal = -3;
+    if(!initialized)
+        return -1;
+
+    
     const char* sql = R"(
-        SELECT goal_text FROM Goals
-        WHERE user_id = ?
-        ORDER BY goal_id)";
+        SELECT goal_val FROM Goals WHERE user_id = ?1 AND goal_name = ?2
+        )";
+
     sqlite3_stmt* statement = nullptr;
 
     int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
+
     if(result != SQLITE_OK){
         cerr << "Database error retrieving goals: " << sqlite3_errmsg(db) << endl;
-        return goals;
+        return -2;
     }
 
     sqlite3_bind_int(statement, 1, user_id);
-    while((result = sqlite3_step(statement)) == SQLITE_ROW){
-        const unsigned char* text = sqlite3_column_text(statement, 0);
-        goals.emplace_back(text ? reinterpret_cast<const char*>(text) : "");
+    sqlite3_bind_text(statement, 2, goal_name.c_str(), -1, SQLITE_TRANSIENT);
+
+    if((result = sqlite3_step(statement)) == SQLITE_ROW){
+        goal = sqlite3_column_double(statement, 0);
     }
 
     sqlite3_finalize(statement);
-    if(result != SQLITE_DONE){
-        cerr << "Database error retrieving goals: " << sqlite3_errmsg(db) << endl;
-        goals.clear();
-    }
-
-    return goals;
+    return goal;
 }
