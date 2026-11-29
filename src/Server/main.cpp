@@ -100,7 +100,7 @@ fetch(const int32_t userID, const string * entry_date)
 IPCPResponse
 fetch_wrapper(const IPCPRequest & req)
 {
-    if(GLOBAL userID_valid)
+    if(!GLOBAL userID_valid)
     {
         return IPCPResponse(
             /*version=*/IPCP_VERSION,

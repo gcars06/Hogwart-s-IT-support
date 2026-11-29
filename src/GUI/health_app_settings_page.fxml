@@ -6,11 +6,7 @@
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuBar?>
 <?import javafx.scene.control.MenuItem?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
@@ -21,11 +17,11 @@
             <Menu mnemonicParsing="false" text="Home" style="-fx-font-size: 24px;">
                <items>
                   <MenuItem mnemonicParsing="false" onAction="#navigate" text="Home" style="-fx-font-size: 24px;" />
-                  <MenuItem fx:id="DailyMenuButton" mnemonicParsing="false" onAction="#navigate" text="Daily" style="-fx-font-size: 24px;" />
-                  <MenuItem fx:id="WeeklyMenuButton" mnemonicParsing="false" onAction="#navigate" text="Weekly" style="-fx-font-size: 24px;" />
-                  <MenuItem fx:id="MonthlyMenuButton" mnemonicParsing="false" onAction="#navigate" text="Monthly" style="-fx-font-size: 24px;" />
-                  <MenuItem fx:id="GoalsMenuButton" mnemonicParsing="false" onAction="#navigate" text="Goals" style="-fx-font-size: 24px;" />
-                  <MenuItem fx:id="SettingsMenuButton" mnemonicParsing="false" onAction="#navigate" text="Settings" style="-fx-font-size: 24px;" />
+                  <MenuItem fx:id="dailyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Daily" style="-fx-font-size: 24px;" />
+                  <MenuItem fx:id="weeklyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Weekly" style="-fx-font-size: 24px;" />
+                  <MenuItem fx:id="monthlyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Monthly" style="-fx-font-size: 24px;" />
+                  <MenuItem fx:id="goalsMenuItem" mnemonicParsing="false" onAction="#navigate" text="Goals" style="-fx-font-size: 24px;" />
+                  <MenuItem fx:id="settingsMenuItem" mnemonicParsing="false" onAction="#navigate" text="Settings" style="-fx-font-size: 24px;" />
                </items>
             </Menu>
          </menus>
@@ -35,47 +31,6 @@
             <Font size="60.0" />
          </font>
       </Label>
-      <GridPane prefHeight="510.0" prefWidth="1840.0" hgap="24.0" vgap="14.0" VBox.vgrow="ALWAYS">
-                     <columnConstraints>
-                        <ColumnConstraints hgrow="SOMETIMES" minWidth="300.0" prefWidth="430.0" />
-                        <ColumnConstraints hgrow="SOMETIMES" minWidth="250.0" prefWidth="450.0" />
-                        <ColumnConstraints hgrow="SOMETIMES" minWidth="250.0" prefWidth="450.0" />
-                        <ColumnConstraints hgrow="SOMETIMES" minWidth="250.0" prefWidth="450.0" />
-                     </columnConstraints>
-                     <rowConstraints>
-                        <RowConstraints minHeight="55.0" prefHeight="60.0" />
-                        <RowConstraints minHeight="70.0" prefHeight="80.0" />
-                        <RowConstraints minHeight="70.0" prefHeight="80.0" />
-                        <RowConstraints minHeight="70.0" prefHeight="80.0" />
-                        <RowConstraints minHeight="70.0" prefHeight="80.0" />
-                     </rowConstraints>
-                     <children>
-                        <Label text="Metric"><font><Font size="28.0" /></font></Label>
-                        <Label text="Daily" GridPane.columnIndex="1" alignment="CENTER"><font><Font size="28.0" /></font></Label>
-                        <Label text="Weekly" GridPane.columnIndex="2" alignment="CENTER"><font><Font size="28.0" /></font></Label>
-                        <Label text="Monthly" GridPane.columnIndex="3" alignment="CENTER"><font><Font size="28.0" /></font></Label>
-
-                        <Label text="Steps" GridPane.rowIndex="1"><font><Font size="26.0" /></font></Label>
-                        <TextField fx:id="dailyStepsGoalInput" GridPane.columnIndex="1" GridPane.rowIndex="1"><font><Font size="24.0" /></font></TextField>
-                        <TextField fx:id="weeklyStepsGoalInput" GridPane.columnIndex="2" GridPane.rowIndex="1"><font><Font size="24.0" /></font></TextField>
-                        <TextField fx:id="monthlyStepsGoalInput" GridPane.columnIndex="3" GridPane.rowIndex="1"><font><Font size="24.0" /></font></TextField>
-
-                        <Label text="Water (L)" GridPane.rowIndex="2"><font><Font size="26.0" /></font></Label>
-                        <TextField fx:id="dailyWaterGoalInput" GridPane.columnIndex="1" GridPane.rowIndex="2"><font><Font size="24.0" /></font></TextField>
-                        <TextField fx:id="weeklyWaterGoalInput" GridPane.columnIndex="2" GridPane.rowIndex="2"><font><Font size="24.0" /></font></TextField>
-                        <TextField fx:id="monthlyWaterGoalInput" GridPane.columnIndex="3" GridPane.rowIndex="2"><font><Font size="24.0" /></font></TextField>
-
-                        <Label text="Calories (kcal)" GridPane.rowIndex="3"><font><Font size="26.0" /></font></Label>
-                        <TextField fx:id="dailyCaloriesGoalInput" GridPane.columnIndex="1" GridPane.rowIndex="3"><font><Font size="24.0" /></font></TextField>
-                        <TextField fx:id="weeklyCaloriesGoalInput" GridPane.columnIndex="2" GridPane.rowIndex="3"><font><Font size="24.0" /></font></TextField>
-                        <TextField fx:id="monthlyCaloriesGoalInput" GridPane.columnIndex="3" GridPane.rowIndex="3"><font><Font size="24.0" /></font></TextField>
-
-                        <Label text="Sleep (hours)" GridPane.rowIndex="4"><font><Font size="26.0" /></font></Label>
-                        <TextField fx:id="dailySleepGoalInput" GridPane.columnIndex="1" GridPane.rowIndex="4"><font><Font size="24.0" /></font></TextField>
-                        <TextField fx:id="weeklySleepGoalInput" GridPane.columnIndex="2" GridPane.rowIndex="4"><font><Font size="24.0" /></font></TextField>
-                        <TextField fx:id="monthlySleepGoalInput" GridPane.columnIndex="3" GridPane.rowIndex="4"><font><Font size="24.0" /></font></TextField>
-                     </children>
-      </GridPane>
       <HBox alignment="CENTER_LEFT" spacing="20.0" prefHeight="90.0">
          <children>
             <Label text="Measurement Units"><font><Font size="24.0" /></font></Label>
@@ -97,7 +52,7 @@
       </HBox>
       <HBox alignment="CENTER_RIGHT" prefHeight="180.0" prefWidth="1840.0" spacing="30.0">
          <children>
-            <Label fx:id="goalStatusLabel" text="Goals save automatically when you leave a field."
+            <Label fx:id="settingsStatusLabel" text=""
                    HBox.hgrow="ALWAYS">
                <font><Font size="20.0" /></font>
             </Label>
@@ -108,7 +63,7 @@
             </Button>
          </children>
       </HBox>
-      <Button fx:id="DeleteAccount" alignment="BASELINE_LEFT" mnemonicParsing="false" prefHeight="70.0" prefWidth="220.0" text="Delete Account">
+      <Button fx:id="settingsDeleteAccountButton" alignment="BASELINE_LEFT" mnemonicParsing="false" onAction="#deleteAccount" prefHeight="70.0" prefWidth="220.0" text="Delete Account">
          <font>
             <Font size="24.0" />
          </font>

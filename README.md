@@ -12,7 +12,9 @@ This health app is a work-in-progress tool designed to log, track, and analyze p
 
 HOW IT WORKS:
 
-After logging into the program users can enter their data, which is processed through our Inter-Process Communication (IPCP) system. The application then communicates with its local data storage to save or retrieve information as needed.The data is processed and analyzed to evaluate user progress and goals. The results are then presented through the application's data display features, using graphs and numerical summaries to help users understand their progress over time.
+Health data is read from the backend through IPCP and is not persisted by the frontend. The Home screen loads daily, current-week-to-date, and current-month-to-date summaries; weekly and monthly ranges issue one dated GET per day. Weeks begin Monday. Daily, weekly, and monthly screens show the backend's supported nutrition, fitness, and sleep fields; weekly and monthly nutrition, steps, and sleep values are summed, while lap and mile times show averages. Missing backend values display as "No data". Backend freeform goals appear once on the dedicated Goals screen and are read-only. Daily numeric fields are editable, but saving is blocked because every backend PUT appends a goal and DELETE is not implemented. Water and numeric goals remain unavailable because the backend does not provide those data types.
+
+Sign-up and login normalize the username by trimming whitespace and converting it to lowercase, hash the username and password with SHA-256, and use the first 31 bits as the numeric ID. Sign-up sends that ID through the backend's empty-body PUT account-creation path; login sends it through LOGIN. The backend only stores and checks whether the ID exists, not the username or password. This is not secure password verification, has collision and offline-guessing risks, and changing a password changes the resulting ID. Numeric goal editing is unavailable until supported by the backend.
 
 
 PROJECT STATUS:

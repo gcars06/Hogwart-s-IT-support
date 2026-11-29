@@ -19,23 +19,27 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
+import java.security.NoSuchAlgorithmException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
-import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
-import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.PBEKeySpec;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import javafx.application.Application;
 import javafx.concurrent.Task;
@@ -43,24 +47,29 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.chart.PieChart;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.ListView;
 import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextFormatter;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.control.TitledPane;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 import javafx.scene.transform.Scale;
 import javafx.stage.Stage;
 
@@ -68,21 +77,30 @@ import javafx.stage.Stage;
 public class Main extends Application {
     // The FXML files share this fixed canvas size for consistent layout and scaling.
     private static final String LOGIN_VIEW = "login_page.fxml";
+    private static final String SIGNUP_VIEW = "signup_page.fxml";
     private static final String HOME_VIEW = "BaseUISoruce.fxml";
+    private static final String GOALS_VIEW = "GoalsOverview.fxml";
     private static final double DESIGN_WIDTH = 1920.0;
     private static final double DESIGN_HEIGHT = 1080.0;
+    private static final double BODY_FONT_SIZE = 18.0;
+    private static final double TITLE_FONT_SIZE = 30.0;
+    private static final double INPUT_WIDTH = 420.0;
+    private static final double INPUT_HEIGHT = 52.0;
+    private static final double BUTTON_WIDTH = 220.0;
+    private static final double BUTTON_HEIGHT = 56.0;
     private static final byte IPCP_VERSION = 1;
+    private static final byte IPCP_GET = 0;
     private static final byte IPCP_PUT = 1;
+    private static final byte IPCP_DELETE = 3;
     private static final byte IPCP_LOGIN = 4;
+    private static final byte IPCP_LOGOUT = 5;
     private static final int IPCP_OK = 0;
     private static final int IPCP_OK_NO_CONTENT = 1;
     private static final int IPCP_REQUEST_SIZE = 10;
     private static final Path REQUEST_PIPE = Path.of("/tmp/com.hogwarts.health.req");
     private static final Path RESPONSE_PIPE = Path.of("/tmp/com.hogwarts.health.res");
-    private static final int PASSWORD_HASH_ITERATIONS = 120_000;
-    private static final int PASSWORD_HASH_BITS = 256;
     private static final int MAX_RESPONSE_BODY_BYTES = 1_048_576;
-    // Per-user editable amounts and all daily, weekly, and monthly targets.
+    // Keys written by earlier versions; remove them so they are not retained locally.
     private static final String[] ZERO_DEFAULT_KEYS = {
         "current.daily.steps", "current.daily.water",
         "current.daily.calories", "current.daily.sleep",
@@ -91,7 +109,6 @@ public class Main extends Application {
         "daily.calories", "weekly.calories", "monthly.calories",
         "daily.sleep", "weekly.sleep", "monthly.sleep"
     };
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static DataOutputStream backendOutput;
     private static DataInputStream backendInput;
 
@@ -101,72 +118,85 @@ public class Main extends Application {
     private Scale contentScale;
     private String currentView = LOGIN_VIEW;
     private String previousView = LOGIN_VIEW;
+    private long dataLoadGeneration;
     private int userId;
     private UnitSystem unitSystem = UnitSystem.METRIC;
-    private final Preferences legacyGoalPreferences = Preferences.userNodeForPackage(Main.class);
-    private Preferences goalPreferences = legacyGoalPreferences;
-    private final Preferences accountPreferences =
-            Preferences.userNodeForPackage(Main.class).node("accounts");
 
     // Injected by FXML: this menu displays the selected measurement system.
     @FXML
     private Menu unitsMenu;
 
-    @FXML
-    private TextField UsernameField;
-    @FXML
-    private PasswordField passwordField;
-    @FXML
-    private Label errorMessage;
-    @FXML
-    private Button loginButton;
+    // Login and sign-up controls.
+    @FXML private TextField loginUsernameField;
+    @FXML private PasswordField loginPasswordField;
+    @FXML private Label loginErrorLabel;
+    @FXML private Button loginSubmitButton;
+    @FXML private Button loginSignupButton;
+    @FXML private TextField signupUsernameField;
+    @FXML private PasswordField signupPasswordField;
+    @FXML private PasswordField signupConfirmPasswordField;
+    @FXML private Label signupStatusLabel;
+    @FXML private Button signupCreateAccountButton;
 
     // Injected by FXML: displays the current date on the home view.
     @FXML
     private TitledPane dateTitlePane;
 
-    @FXML
-    private TextField dailyStepsGoalInput, weeklyStepsGoalInput, monthlyStepsGoalInput;
-    @FXML
-    private TextField dailyWaterGoalInput, weeklyWaterGoalInput, monthlyWaterGoalInput;
-    @FXML
-    private TextField dailyCaloriesGoalInput, weeklyCaloriesGoalInput, monthlyCaloriesGoalInput;
-    @FXML
-    private TextField dailySleepGoalInput, weeklySleepGoalInput, monthlySleepGoalInput;
-    @FXML
-    private TextField dailyStepsCurrentInput, dailyWaterCurrentInput;
-    @FXML
-    private TextField dailyCaloriesCurrentInput, dailySleepCurrentInput;
-    @FXML
-    private Label goalStatusLabel, currentAmountStatusLabel;
+    // Settings controls.
+    @FXML private Label settingsStatusLabel;
+    @FXML private Button settingsDeleteAccountButton;
 
-    // Injected label values and goals for the daily, weekly, and monthly summaries.
-    @FXML
-    private Label dailyStepsValue, dailyWaterValue, dailyCaloriesValue, dailySleepValue;
-    @FXML
-    private Label dailyStepsGoalValue, dailyWaterGoalValue, dailyCaloriesGoalValue, dailySleepGoalValue;
-    @FXML
-    private Label weeklyStepsValue, weeklyWaterValue, weeklyCaloriesValue, weeklySleepValue;
-    @FXML
-    private Label weeklyStepsGoalValue, weeklyWaterGoalValue, weeklyCaloriesGoalValue, weeklySleepGoalValue;
-    @FXML
-    private Label monthlyStepsValue, monthlyWaterValue, monthlyCaloriesValue, monthlySleepValue;
-    @FXML
-    private Label monthlyStepsGoalValue, monthlyWaterGoalValue, monthlyCaloriesGoalValue, monthlySleepGoalValue;
+    // Daily health-data entry controls and status.
+    @FXML private TextField dailyStepsField;
+    @FXML private TextField dailyCaloriesField;
+    @FXML private TextField dailyProteinField;
+    @FXML private TextField dailyCarbsField;
+    @FXML private TextField dailyFatField;
+    @FXML private TextField dailyLapTimeField;
+    @FXML private TextField dailyMileTimeField;
+    @FXML private TextField dailySleepField;
+    @FXML private Label dailyStatusLabel;
+    @FXML private Button dailySaveButton;
+    @FXML private Label goalsDataStatusLabel;
+    @FXML private ListView<String> backendGoalsList;
 
-    @FXML
-    private StackPane dailyStepsGraph, dailyWaterGraph, dailyCaloriesGraph, dailySleepGraph;
-    @FXML
-    private StackPane weeklyStepsGraph, weeklyWaterGraph, weeklyCaloriesGraph, weeklySleepGraph;
-    @FXML
-    private StackPane monthlyStepsGraph, monthlyWaterGraph, monthlyCaloriesGraph, monthlySleepGraph;
+    // Home and period summary labels.
 
-    /** Holds one set of steps, water, calorie, and sleep measurements. */
-    private record MetricValues(
-            int steps, double waterLiters, int calories, double sleepHours) {}
+    @FXML private Label homeDataStatusLabel;
+    @FXML private Label periodOverviewStatusLabel;
+    @FXML private Label dailyStepsValueLabel;
+    @FXML private Label dailyProteinValueLabel;
+    @FXML private Label dailyCaloriesValueLabel;
+    @FXML private Label dailySleepValueLabel;
+    @FXML private Label dailyDetailsLabel;
+    @FXML private Label weeklyStepsValueLabel;
+    @FXML private Label weeklyProteinValueLabel;
+    @FXML private Label weeklyCaloriesValueLabel;
+    @FXML private Label weeklySleepValueLabel;
+    @FXML private Label weeklyDetailsLabel;
+    @FXML private Label monthlyStepsValueLabel;
+    @FXML private Label monthlyProteinValueLabel;
+    @FXML private Label monthlyCaloriesValueLabel;
+    @FXML private Label monthlySleepValueLabel;
+    @FXML private Label monthlyDetailsLabel;
 
-    /** Pairs current measurements with their goals for a time period. */
-    private record PeriodValues(MetricValues values, MetricValues goals) {}
+    // Weekly and monthly summary value flows.
+    @FXML private TextFlow weeklyStepsSummaryFlow;
+    @FXML private TextFlow weeklyCaloriesSummaryFlow;
+    @FXML private TextFlow weeklyProteinSummaryFlow;
+    @FXML private TextFlow weeklyCarbsSummaryFlow;
+    @FXML private TextFlow weeklyFatSummaryFlow;
+    @FXML private TextFlow weeklyLapTimeSummaryFlow;
+    @FXML private TextFlow weeklyMileTimeSummaryFlow;
+    @FXML private TextFlow weeklySleepSummaryFlow;
+    @FXML private TextFlow monthlyStepsSummaryFlow;
+    @FXML private TextFlow monthlyCaloriesSummaryFlow;
+    @FXML private TextFlow monthlyProteinSummaryFlow;
+    @FXML private TextFlow monthlyCarbsSummaryFlow;
+    @FXML private TextFlow monthlyFatSummaryFlow;
+    @FXML private TextFlow monthlyLapTimeSummaryFlow;
+    @FXML private TextFlow monthlyMileTimeSummaryFlow;
+    @FXML private TextFlow monthlySleepSummaryFlow;
 
     /** Measurement system selected in Settings. */
     private enum UnitSystem {
@@ -174,9 +204,49 @@ public class Main extends Application {
         IMPERIAL
     }
 
+    private record DailyMetrics(
+            LocalDate date,
+            Double steps,
+            Double calories,
+            Double protein,
+            Double carbs,
+            Double fat,
+            Double lapTimeSeconds,
+            Double mileTimeSeconds,
+            Double sleepHours) {}
+
+    private record PeriodMetrics(
+            Double steps,
+            Double calories,
+            Double protein,
+            Double carbs,
+            Double fat,
+            Double lapTimeSeconds,
+            Double mileTimeSeconds,
+            Double sleepHours) {}
+
+    private record DashboardMetrics(
+            PeriodMetrics daily, PeriodMetrics weekly, PeriodMetrics monthly) {}
+
+    private record LoadedViewData(
+            DashboardMetrics dashboard, PeriodMetrics period, List<String> goals) {}
+
     /** Enters through the lifecycle launcher so the backend is started first. */
     public static void main(String[] args) {
         Launcher.launch(args);
+    }
+
+    /** Removes account credentials and health data saved by older frontend versions. */
+    @Override
+    public void init() throws BackingStoreException {
+        Preferences localData = Preferences.userNodeForPackage(Main.class);
+        if (localData.nodeExists("accounts")) {
+            localData.node("accounts").removeNode();
+        }
+        for (String key : ZERO_DEFAULT_KEYS) {
+            localData.remove(key);
+        }
+        localData.flush();
     }
 
     /**
@@ -222,6 +292,7 @@ public class Main extends Application {
             case "Daily" -> "DailyOverview.fxml";
             case "Weekly" -> "WeeklyOverview.fxml";
             case "Monthly" -> "MonthlyOverview.fxml";
+            case "Goals" -> GOALS_VIEW;
             case "Settings" -> "health_app_settings_page.fxml";
             default -> throw new IllegalArgumentException(
                     "No scene is configured for navigation label: " + label);
@@ -242,6 +313,10 @@ public class Main extends Application {
                 previousView = currentView;
                 currentView = view;
             }
+            long generation = ++dataLoadGeneration;
+            if (userId != 0) {
+                loadBackendData(view, generation);
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("Unable to load scene: " + view, e);
         }
@@ -253,18 +328,66 @@ public class Main extends Application {
         showView(previousView);
     }
 
+    /** Deletes the active backend account using a user-ID-only request. */
+    @FXML
+    private void deleteAccount() {
+        int id = userId;
+        if (id == 0) {
+            if (settingsStatusLabel != null) {
+                settingsStatusLabel.setText("No authenticated backend account is available.");
+            }
+            return;
+        }
+
+        settingsDeleteAccountButton.setDisable(true);
+        settingsStatusLabel.setText("Deleting account...");
+        Task<Void> deleteTask = new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                sendAccountRequest(IPCP_DELETE, id);
+                return null;
+            }
+        };
+        deleteTask.setOnSucceeded(event -> logout());
+        deleteTask.setOnFailed(event -> {
+            settingsDeleteAccountButton.setDisable(false);
+            Throwable failure = deleteTask.getException();
+            settingsStatusLabel.setText(failure == null || failure.getMessage() == null
+                    ? "Account deletion failed."
+                    : failure.getMessage());
+        });
+
+        Thread worker = new Thread(deleteTask, "account-deletion");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
     /** Clears the active account and returns to the login form. */
     private void logout() {
         if (userId == 0) {
             return;
         }
 
+        int id = userId;
         userId = 0;
-        goalPreferences = legacyGoalPreferences;
         showView(LOGIN_VIEW);
-        UsernameField.clear();
-        passwordField.clear();
         setLoginStatus("");
+        Task<Void> logoutTask = new Task<>() {
+            @Override
+            protected Void call() throws Exception {
+                sendAccountRequest(IPCP_LOGOUT, id);
+                return null;
+            }
+        };
+        logoutTask.setOnFailed(event -> {
+            Throwable failure = logoutTask.getException();
+            setLoginStatus(failure == null || failure.getMessage() == null
+                    ? "Backend logout failed."
+                    : failure.getMessage());
+        });
+        Thread worker = new Thread(logoutTask, "account-logout");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     /** Sizes a view on the shared design canvas and installs its scale transform. */
@@ -328,37 +451,6 @@ public class Main extends Application {
         // FXML calls this after injecting its fields.
         setUnitSystem(unitSystem);
         updateDateTitle();
-        updateCurrentValues();
-    }
-
-    /** Formats a set of metric values with their display units. */
-    private void setMetricValues(MetricValues values, Label steps, Label water,
-            Label calories, Label sleep) {
-        // Format numeric values consistently with the units displayed by the UI.
-        steps.setText("%,d steps".formatted(values.steps()));
-        water.setText("%.1f L".formatted(values.waterLiters()));
-        calories.setText("%,d kcal".formatted(values.calories()));
-        sleep.setText("%.1f h".formatted(values.sleepHours()));
-    }
-
-    /** Formats each metric as its current amount over its goal. */
-    private void setMetricFractionValues(MetricValues current, MetricValues goal,
-            Label steps, Label water, Label calories, Label sleep) {
-        // Show progress toward each goal as current amount over the target amount.
-        steps.setText("%,d / %,d steps".formatted(current.steps(), goal.steps()));
-        water.setText("%.1f / %.1f L".formatted(current.waterLiters(), goal.waterLiters()));
-        calories.setText("%,d / %,d kcal".formatted(current.calories(), goal.calories()));
-        sleep.setText("%.1f / %.1f h".formatted(current.sleepHours(), goal.sleepHours()));
-    }
-
-    /** Updates both actual-value labels and goal-progress labels for one period. */
-    private void setPeriodValues(PeriodValues period, Label steps, Label water,
-            Label calories, Label sleep, Label stepsGoal, Label waterGoal,
-            Label caloriesGoal, Label sleepGoal) {
-        // Populate actual values normally and goals as current-over-goal fractions.
-        setMetricValues(period.values(), steps, water, calories, sleep);
-        setMetricFractionValues(period.values(), period.goals(),
-                stepsGoal, waterGoal, caloriesGoal, sleepGoal);
     }
 
     /** Displays today's date when the current FXML view includes the date pane. */
@@ -388,15 +480,18 @@ public class Main extends Application {
         FXMLLoader loader = new FXMLLoader(location);
         loader.setController(this);
         Parent view = loader.load();
-        if (!LOGIN_VIEW.equals(resource)) {
+        applyConsistentSizing(view);
+        if (!LOGIN_VIEW.equals(resource) && !SIGNUP_VIEW.equals(resource)) {
             installLogoutButton(view);
         }
         if (LOGIN_VIEW.equals(resource)) {
             initializeLoginInputs();
-        } else if ("health_app_settings_page.fxml".equals(resource)) {
-            initializeGoalInputs();
+        } else if (SIGNUP_VIEW.equals(resource)) {
+            initializeSignupInputs();
         } else if ("DailyOverview.fxml".equals(resource)) {
-            initializeDailyCurrentInputs();
+            initializeDailyFields();
+        } else if (GOALS_VIEW.equals(resource)) {
+            initializeGoalsView();
         }
         return view;
     }
@@ -409,7 +504,9 @@ public class Main extends Application {
         }
 
         Button logoutButton = new Button("Log out");
-        logoutButton.setStyle("-fx-font-size: 18px;");
+        logoutButton.setFont(Font.font(BODY_FONT_SIZE));
+        logoutButton.setMinSize(BUTTON_WIDTH, BUTTON_HEIGHT);
+        logoutButton.setPrefSize(BUTTON_WIDTH, BUTTON_HEIGHT);
         logoutButton.setOnAction(event -> logout());
 
         HBox toolbar = new HBox(menuBar, logoutButton);
@@ -420,49 +517,136 @@ public class Main extends Application {
         screen.getChildren().set(0, toolbar);
     }
 
-    /** Connects the login controls after their FXML fields have been injected. */
-    private void initializeLoginInputs() {
-        if (UsernameField == null || passwordField == null
-                || errorMessage == null || loginButton == null) {
-            throw new IllegalStateException("A login form control is missing.");
+    private static void applyConsistentSizing(Parent root) {
+        ArrayDeque<Node> pending = new ArrayDeque<>();
+        pending.add(root);
+        while (!pending.isEmpty()) {
+            Node node = pending.removeFirst();
+            if (node instanceof Parent parent) {
+                pending.addAll(parent.getChildrenUnmodifiable());
+            }
+
+            if (node instanceof MenuBar menuBar) {
+                menuBar.setPrefHeight(BUTTON_HEIGHT);
+                menuBar.setStyle("-fx-font-size: 18px;");
+                menuBar.getMenus().forEach(Main::styleMenu);
+            } else if (node instanceof TitledPane titledPane) {
+                titledPane.setFont(Font.font(20.0));
+            } else if (node instanceof Label label) {
+                label.setFont(Font.font(labelFontSize(label)));
+            } else if (node instanceof Text text) {
+                text.setFont(Font.font(text.getText() != null
+                        && text.getText().endsWith("Overview")
+                        ? TITLE_FONT_SIZE : 20.0));
+            } else if (node instanceof TextInputControl input) {
+                input.setFont(Font.font(BODY_FONT_SIZE));
+                input.setMinSize(INPUT_WIDTH, INPUT_HEIGHT);
+                input.setPrefSize(INPUT_WIDTH, INPUT_HEIGHT);
+                input.setMaxWidth(INPUT_WIDTH);
+            } else if (node instanceof Button button) {
+                button.setFont(Font.font(BODY_FONT_SIZE));
+                button.setMinSize(BUTTON_WIDTH, BUTTON_HEIGHT);
+                button.setPrefSize(BUTTON_WIDTH, BUTTON_HEIGHT);
+            } else if (node instanceof CheckBox checkBox) {
+                checkBox.setFont(Font.font(BODY_FONT_SIZE));
+            } else if (node instanceof Labeled labeled) {
+                labeled.setFont(Font.font(BODY_FONT_SIZE));
+            }
         }
-        errorMessage.setDisable(false);
-        errorMessage.setText("");
-        loginButton.setOnAction(event -> login());
-        passwordField.setOnAction(event -> login());
     }
 
-    /** Checks the form off the JavaFX thread and opens Home after backend login. */
+    private static double labelFontSize(Label label) {
+        String text = label.getText();
+        if ("Settings".equals(text) || "Health App Login".equals(text)) {
+            return TITLE_FONT_SIZE;
+        }
+        if (label.getId() != null && label.getId().endsWith("Value")) {
+            return 22.0;
+        }
+        if (label.getId() != null && label.getId().endsWith("StatusLabel")) {
+            return 16.0;
+        }
+        return BODY_FONT_SIZE;
+    }
+
+    private static void styleMenu(Menu menu) {
+        menu.setStyle("-fx-font-size: 18px;");
+        for (MenuItem item : menu.getItems()) {
+            item.setStyle("-fx-font-size: 18px;");
+            if (item instanceof Menu nestedMenu) {
+                styleMenu(nestedMenu);
+            }
+        }
+    }
+
+    /** Connects the login controls after their FXML fields have been injected. */
+    private void initializeLoginInputs() {
+        if (loginUsernameField == null || loginPasswordField == null || loginErrorLabel == null
+                || loginSubmitButton == null || loginSignupButton == null) {
+            throw new IllegalStateException("A login form control is missing.");
+        }
+        loginErrorLabel.setDisable(false);
+        loginErrorLabel.setText("");
+        loginSubmitButton.setOnAction(event -> login());
+        loginSignupButton.setOnAction(event -> showView(SIGNUP_VIEW));
+        loginUsernameField.setOnAction(event -> login());
+        loginPasswordField.setOnAction(event -> login());
+    }
+
+    private void initializeSignupInputs() {
+        if (signupUsernameField == null || signupPasswordField == null
+                || signupConfirmPasswordField == null || signupStatusLabel == null
+                || signupCreateAccountButton == null) {
+            throw new IllegalStateException("A sign-up form control is missing.");
+        }
+        signupStatusLabel.setText("");
+        signupCreateAccountButton.setOnAction(event -> createAccount());
+        signupUsernameField.setOnAction(event -> signupPasswordField.requestFocus());
+        signupPasswordField.setOnAction(event -> signupConfirmPasswordField.requestFocus());
+        signupConfirmPasswordField.setOnAction(event -> createAccount());
+    }
+
+    @FXML
+    private void returnToLogin() {
+        showView(LOGIN_VIEW);
+    }
+
+    /** Derives the numeric backend ID from credentials and verifies that ID with LOGIN. */
     private void login() {
-        String username = UsernameField.getText().trim();
-        char[] password = passwordField.getText().toCharArray();
+        String username = loginUsernameField.getText().trim();
+        char[] password = loginPasswordField.getText().toCharArray();
         if (username.isEmpty() || password.length == 0) {
             Arrays.fill(password, '\0');
             setLoginStatus("Enter both a username and password.");
             return;
         }
 
+        loginUsernameField.clear();
+        loginPasswordField.clear();
         setLoginFormDisabled(true);
-        errorMessage.setText("Signing in...");
+        loginErrorLabel.setText("Signing in...");
         Task<Integer> loginTask = new Task<>() {
             @Override
-            protected Integer call() throws Exception {
+            protected Integer call() throws IOException {
+                int requestedUserId;
                 try {
-                    return createOrLoginAccount(username, password);
+                    requestedUserId = deriveUserId(username, password);
+                } catch (NoSuchAlgorithmException e) {
+                    throw new IOException("Unable to derive the account ID.", e);
                 } finally {
                     Arrays.fill(password, '\0');
                 }
+                sendAccountRequest(IPCP_LOGIN, requestedUserId);
+                return requestedUserId;
             }
         };
         loginTask.setOnSucceeded(event -> {
             userId = loginTask.getValue();
-            goalPreferences = accountDataPreferences(userId);
-            passwordField.clear();
             setLoginFormDisabled(false);
             showView(HOME_VIEW);
         });
         loginTask.setOnFailed(event -> {
-            passwordField.clear();
+            Arrays.fill(password, '\0');
             setLoginFormDisabled(false);
             Throwable failure = loginTask.getException();
             setLoginStatus(failure == null
@@ -475,106 +659,542 @@ public class Main extends Application {
         worker.start();
     }
 
-    /**
-     * Reuses a locally mapped ID or creates one, then creates/logs into it remotely.
-     * The password verifier stays local; only the numeric ID is sent over IPCP.
-     */
-    private int createOrLoginAccount(String username, char[] password) throws Exception {
-        String accountKey = "account-" + HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(
-                        username.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)));
-        Preferences account = accountPreferences.node(accountKey);
-
-        int id = account.getInt("userId", 0);
-        boolean newAccount = id == 0;
-        String storedSalt = account.get("passwordSalt", null);
-        String storedHash = account.get("passwordHash", null);
-        if (newAccount) {
-            if (storedSalt != null || storedHash != null) {
-                throw new IOException("Saved account information is incomplete.");
-            }
-
-            id = SECURE_RANDOM.nextInt(Integer.MAX_VALUE) + 1;
-            byte[] salt = new byte[16];
-            SECURE_RANDOM.nextBytes(salt);
-            // Persist a salted verifier instead of retaining the supplied password.
-            byte[] hash = hashPassword(password, salt);
-            account.putInt("userId", id);
-            account.put("passwordSalt", Base64.getEncoder().encodeToString(salt));
-            account.put("passwordHash", Base64.getEncoder().encodeToString(hash));
-            flushPreferences();
-        } else {
-            if (storedSalt == null || storedHash == null) {
-                throw new IOException("Saved account information is incomplete.");
-            }
-
-            byte[] salt;
-            byte[] expectedHash;
-            try {
-                salt = Base64.getDecoder().decode(storedSalt);
-                expectedHash = Base64.getDecoder().decode(storedHash);
-            } catch (IllegalArgumentException e) {
-                throw new IOException("Saved account information is invalid.", e);
-            }
-            if (!MessageDigest.isEqual(expectedHash, hashPassword(password, salt))) {
-                throw new IOException("Incorrect username or password.");
-            }
+    private void createAccount() {
+        String username = signupUsernameField.getText().trim();
+        char[] password = signupPasswordField.getText().toCharArray();
+        char[] confirmation = signupConfirmPasswordField.getText().toCharArray();
+        if (username.isEmpty() || password.length == 0) {
+            Arrays.fill(password, '\0');
+            Arrays.fill(confirmation, '\0');
+            setSignupStatus("Enter a username and password.");
+            return;
         }
-
-        initializeAccountData(id, newAccount);
-        sendAccountRequest(IPCP_PUT, id);
-        sendAccountRequest(IPCP_LOGIN, id);
-        return id;
-    }
-
-    /**
-     * Creates per-account numeric defaults once, migrating prior local values for returning users.
-     */
-    private void initializeAccountData(int id, boolean newAccount) throws IOException {
-        Preferences data = accountDataPreferences(id);
-        if (data.getBoolean("zeroDefaultsInitialized", false)) {
+        if (!Arrays.equals(password, confirmation)) {
+            Arrays.fill(password, '\0');
+            Arrays.fill(confirmation, '\0');
+            setSignupStatus("Passwords do not match.");
             return;
         }
 
-        for (String key : ZERO_DEFAULT_KEYS) {
-            String previousValue = newAccount ? null : legacyGoalPreferences.get(key, null);
-            data.put(key, previousValue == null || previousValue.isEmpty()
-                    ? "0" : previousValue);
-        }
-        data.putBoolean("zeroDefaultsInitialized", true);
-        flushPreferences();
+        signupUsernameField.clear();
+        signupPasswordField.clear();
+        signupConfirmPasswordField.clear();
+        setSignupFormDisabled(true);
+        signupStatusLabel.setText("Creating account...");
+        Task<Void> createTask = new Task<>() {
+            @Override
+            protected Void call() throws IOException {
+                int requestedUserId;
+                try {
+                    requestedUserId = deriveUserId(username, password);
+                } catch (NoSuchAlgorithmException e) {
+                    throw new IOException("Unable to derive the account ID.", e);
+                } finally {
+                    Arrays.fill(password, '\0');
+                    Arrays.fill(confirmation, '\0');
+                }
+                sendAccountRequest(IPCP_PUT, requestedUserId);
+                return null;
+            }
+        };
+        createTask.setOnSucceeded(event -> {
+            setSignupFormDisabled(false);
+            showView(LOGIN_VIEW);
+            setLoginStatus("Account created. You can now log in.");
+        });
+        createTask.setOnFailed(event -> {
+            Arrays.fill(password, '\0');
+            Arrays.fill(confirmation, '\0');
+            setSignupFormDisabled(false);
+            Throwable failure = createTask.getException();
+            setSignupStatus(failure == null || failure.getMessage() == null
+                    ? "Account creation failed."
+                    : failure.getMessage());
+        });
+
+        Thread worker = new Thread(createTask, "account-creation");
+        worker.setDaemon(true);
+        worker.start();
     }
 
-    /** Returns the local values and goals node for one backend user ID. */
-    private Preferences accountDataPreferences(int id) {
-        return accountPreferences.node("data").node(Integer.toString(id));
-    }
-
-    /** Derives the local password verifier with PBKDF2 and the account's random salt. */
-    private static byte[] hashPassword(char[] password, byte[] salt)
-            throws GeneralSecurityException {
-        PBEKeySpec keySpec = new PBEKeySpec(
-                password, salt, PASSWORD_HASH_ITERATIONS, PASSWORD_HASH_BITS);
+    private static int deriveUserId(String username, char[] password)
+            throws NoSuchAlgorithmException {
+        byte[] usernameBytes = username.trim().toLowerCase(Locale.ROOT)
+                .getBytes(StandardCharsets.UTF_8);
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        ByteBuffer encodedPassword = StandardCharsets.UTF_8.encode(CharBuffer.wrap(password));
         try {
-            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                    .generateSecret(keySpec).getEncoded();
+            digest.update(ByteBuffer.allocate(Integer.BYTES)
+                    .putInt(usernameBytes.length).array());
+            digest.update(usernameBytes);
+            digest.update(ByteBuffer.allocate(Integer.BYTES)
+                    .putInt(encodedPassword.remaining()).array());
+            digest.update(encodedPassword);
+
+            byte[] hash = digest.digest();
+            try {
+                int id = ByteBuffer.wrap(hash).getInt() & Integer.MAX_VALUE;
+                return id == 0 ? 1 : id;
+            } finally {
+                Arrays.fill(hash, (byte) 0);
+            }
         } finally {
-            keySpec.clearPassword();
+            Arrays.fill(usernameBytes, (byte) 0);
+            if (encodedPassword.hasArray()) {
+                Arrays.fill(encodedPassword.array(), (byte) 0);
+            }
         }
     }
 
-    /** Sends an empty-body create/login IPCP packet and checks its response status. */
+    /** Enables or disables the username/password controls during a login request. */
+    private void setLoginFormDisabled(boolean disabled) {
+        loginUsernameField.setDisable(disabled);
+        loginPasswordField.setDisable(disabled);
+        loginSubmitButton.setDisable(disabled);
+        loginSignupButton.setDisable(disabled);
+    }
+
+    private void setSignupFormDisabled(boolean disabled) {
+        signupUsernameField.setDisable(disabled);
+        signupPasswordField.setDisable(disabled);
+        signupConfirmPasswordField.setDisable(disabled);
+        signupCreateAccountButton.setDisable(disabled);
+    }
+
+    private void loadBackendData(String view, long generation) {
+        boolean dashboard = HOME_VIEW.equals(view);
+        boolean daily = "DailyOverview.fxml".equals(view);
+        boolean weekly = "WeeklyOverview.fxml".equals(view);
+        boolean monthly = "MonthlyOverview.fxml".equals(view);
+        boolean goalsView = GOALS_VIEW.equals(view);
+        if (!dashboard && !daily && !weekly && !monthly && !goalsView) {
+            return;
+        }
+
+        int activeUserId = userId;
+        LocalDate today = LocalDate.now();
+        setViewMetricsMessage(view, "Loading...");
+        setDataStatus(view, "Loading data from backend...");
+        Task<LoadedViewData> dataTask = new Task<>() {
+            @Override
+            protected LoadedViewData call() throws IOException {
+                if (goalsView) {
+                    return new LoadedViewData(
+                            null, null, fetchBackendGoals(activeUserId, today));
+                }
+                if (dashboard) {
+                    return new LoadedViewData(
+                            fetchDashboardMetrics(activeUserId, today), null, null);
+                }
+                PeriodMetrics period;
+                if (daily) {
+                    period = summarize(
+                            List.of(fetchDailyMetrics(activeUserId, today)), today, today);
+                } else if (weekly) {
+                    LocalDate weekStart = today.with(
+                            TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                    period = fetchPeriodMetrics(activeUserId, weekStart, today);
+                } else {
+                    period = fetchPeriodMetrics(
+                            activeUserId, today.withDayOfMonth(1), today);
+                }
+                return new LoadedViewData(null, period, null);
+            }
+        };
+        dataTask.setOnSucceeded(event -> {
+            if (generation != dataLoadGeneration || !view.equals(currentView)) {
+                return;
+            }
+            if (dashboard) {
+                displayDashboardMetrics(dataTask.getValue().dashboard(), today);
+            } else if (goalsView) {
+                displayBackendGoals(dataTask.getValue().goals());
+            } else {
+                displayPeriodMetrics(view, dataTask.getValue().period(), today);
+            }
+        });
+        dataTask.setOnFailed(event -> {
+            if (generation != dataLoadGeneration || !view.equals(currentView)) {
+                return;
+            }
+            Throwable failure = dataTask.getException();
+            String message = failure == null || failure.getMessage() == null
+                    ? "Backend data request failed."
+                    : "Unable to load backend data: " + failure.getMessage();
+            setViewMetricsMessage(view, "Unavailable");
+            setDataStatus(view, message);
+        });
+
+        Thread worker = new Thread(dataTask, "health-data-load");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void setViewMetricsMessage(String view, String message) {
+        if (HOME_VIEW.equals(view)) {
+            setLabelText(dailyStepsValueLabel, message);
+            setLabelText(dailyCaloriesValueLabel, message);
+            setLabelText(dailySleepValueLabel, message);
+            setLabelText(dailyProteinValueLabel, message);
+            setLabelText(dailyDetailsLabel, message);
+            setLabelText(weeklyStepsValueLabel, message);
+            setLabelText(weeklyCaloriesValueLabel, message);
+            setLabelText(weeklySleepValueLabel, message);
+            setLabelText(weeklyProteinValueLabel, message);
+            setLabelText(weeklyDetailsLabel, message);
+            setLabelText(monthlyStepsValueLabel, message);
+            setLabelText(monthlyCaloriesValueLabel, message);
+            setLabelText(monthlySleepValueLabel, message);
+            setLabelText(monthlyProteinValueLabel, message);
+            setLabelText(monthlyDetailsLabel, message);
+        } else if ("DailyOverview.fxml".equals(view)) {
+            setInputText(dailyStepsField, message);
+            setInputText(dailyCaloriesField, message);
+            setInputText(dailyProteinField, message);
+            setInputText(dailyCarbsField, message);
+            setInputText(dailyFatField, message);
+            setInputText(dailyLapTimeField, message);
+            setInputText(dailyMileTimeField, message);
+            setInputText(dailySleepField, message);
+        } else if ("WeeklyOverview.fxml".equals(view)) {
+            setTextFlowMessage(weeklyStepsSummaryFlow, message);
+            setTextFlowMessage(weeklyCaloriesSummaryFlow, message);
+            setTextFlowMessage(weeklyProteinSummaryFlow, message);
+            setTextFlowMessage(weeklyCarbsSummaryFlow, message);
+            setTextFlowMessage(weeklyFatSummaryFlow, message);
+            setTextFlowMessage(weeklyLapTimeSummaryFlow, message);
+            setTextFlowMessage(weeklyMileTimeSummaryFlow, message);
+            setTextFlowMessage(weeklySleepSummaryFlow, message);
+        } else if ("MonthlyOverview.fxml".equals(view)) {
+            setTextFlowMessage(monthlyStepsSummaryFlow, message);
+            setTextFlowMessage(monthlyCaloriesSummaryFlow, message);
+            setTextFlowMessage(monthlyProteinSummaryFlow, message);
+            setTextFlowMessage(monthlyCarbsSummaryFlow, message);
+            setTextFlowMessage(monthlyFatSummaryFlow, message);
+            setTextFlowMessage(monthlyLapTimeSummaryFlow, message);
+            setTextFlowMessage(monthlyMileTimeSummaryFlow, message);
+            setTextFlowMessage(monthlySleepSummaryFlow, message);
+        } else if (GOALS_VIEW.equals(view)) {
+            setBackendGoalsMessage(message);
+        }
+    }
+
+    private void setBackendGoalsMessage(String message) {
+        if (backendGoalsList != null) {
+            backendGoalsList.getItems().setAll(message);
+        }
+    }
+
+    private void displayBackendGoals(List<String> goals) {
+        if (backendGoalsList == null) {
+            throw new IllegalStateException("The Goals view list is missing.");
+        }
+        backendGoalsList.getItems().setAll(
+                goals.isEmpty() ? List.of("No backend goals found.") : goals);
+        setDataStatus(GOALS_VIEW, "Loaded " + goals.size() + " backend goals.");
+    }
+
+    private static void setLabelText(Label label, String text) {
+        if (label != null) {
+            label.setText(text);
+        }
+    }
+
+    private static void setInputText(TextField field, String text) {
+        if (field != null) {
+            field.setText(text);
+        }
+    }
+
+    private static void setTextFlowMessage(TextFlow flow, String message) {
+        if (flow == null || flow.getChildren().isEmpty()
+                || !(flow.getChildren().get(0) instanceof Text text)) {
+            throw new IllegalStateException("An overview metric text flow is missing.");
+        }
+        text.setText(message);
+    }
+
+    private void displayDashboardMetrics(DashboardMetrics metrics, LocalDate today) {
+        displayMetric(dailyStepsValueLabel, metrics.daily().steps(), true, "steps");
+        displayMetric(dailyProteinValueLabel, metrics.daily().protein(), false, "g protein");
+        displayMetric(dailyCaloriesValueLabel, metrics.daily().calories(), true, "kcal");
+        displayMetric(dailySleepValueLabel, metrics.daily().sleepHours(), false, "h");
+        setLabelText(dailyDetailsLabel, formatPeriodDetails(metrics.daily()));
+        displayMetric(weeklyStepsValueLabel, metrics.weekly().steps(), true, "steps");
+        displayMetric(weeklyProteinValueLabel, metrics.weekly().protein(), false, "g protein");
+        displayMetric(weeklyCaloriesValueLabel, metrics.weekly().calories(), true, "kcal");
+        displayMetric(weeklySleepValueLabel, metrics.weekly().sleepHours(), false, "h");
+        setLabelText(weeklyDetailsLabel, formatPeriodDetails(metrics.weekly()));
+        displayMetric(monthlyStepsValueLabel, metrics.monthly().steps(), true, "steps");
+        displayMetric(monthlyProteinValueLabel, metrics.monthly().protein(), false, "g protein");
+        displayMetric(monthlyCaloriesValueLabel, metrics.monthly().calories(), true, "kcal");
+        displayMetric(monthlySleepValueLabel, metrics.monthly().sleepHours(), false, "h");
+        setLabelText(monthlyDetailsLabel, formatPeriodDetails(metrics.monthly()));
+        setDataStatus(HOME_VIEW, "Loaded backend data through " + today + ".");
+    }
+
+    private void displayPeriodMetrics(String view, PeriodMetrics metrics, LocalDate today) {
+        if ("DailyOverview.fxml".equals(view)) {
+            setInputMetric(dailyStepsField, metrics.steps(), true);
+            setInputMetric(dailyCaloriesField, metrics.calories(), true);
+            setInputMetric(dailyProteinField, metrics.protein(), false);
+            setInputMetric(dailyCarbsField, metrics.carbs(), false);
+            setInputMetric(dailyFatField, metrics.fat(), false);
+            setInputMetric(dailyLapTimeField, metrics.lapTimeSeconds(), true);
+            setInputMetric(dailyMileTimeField, metrics.mileTimeSeconds(), true);
+            setInputMetric(dailySleepField, metrics.sleepHours(), false);
+            setDataStatus(view, "Loaded backend data for " + today + ".");
+        } else if ("WeeklyOverview.fxml".equals(view)) {
+            displayTextFlow(weeklyStepsSummaryFlow, metrics.steps(), true, "steps");
+            displayTextFlow(weeklyCaloriesSummaryFlow, metrics.calories(), true, "kcal");
+            displayTextFlow(weeklyProteinSummaryFlow, metrics.protein(), false, "g");
+            displayTextFlow(weeklyCarbsSummaryFlow, metrics.carbs(), false, "g");
+            displayTextFlow(weeklyFatSummaryFlow, metrics.fat(), false, "g");
+            displayTextFlow(weeklyLapTimeSummaryFlow, metrics.lapTimeSeconds(), false, "s avg");
+            displayTextFlow(weeklyMileTimeSummaryFlow, metrics.mileTimeSeconds(), false, "s avg");
+            displayTextFlow(weeklySleepSummaryFlow, metrics.sleepHours(), false, "h");
+            LocalDate start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+            setDataStatus(view, "Loaded backend data from " + start + " through " + today + ".");
+        } else {
+            displayTextFlow(monthlyStepsSummaryFlow, metrics.steps(), true, "steps");
+            displayTextFlow(monthlyCaloriesSummaryFlow, metrics.calories(), true, "kcal");
+            displayTextFlow(monthlyProteinSummaryFlow, metrics.protein(), false, "g");
+            displayTextFlow(monthlyCarbsSummaryFlow, metrics.carbs(), false, "g");
+            displayTextFlow(monthlyFatSummaryFlow, metrics.fat(), false, "g");
+            displayTextFlow(monthlyLapTimeSummaryFlow, metrics.lapTimeSeconds(), false, "s avg");
+            displayTextFlow(monthlyMileTimeSummaryFlow, metrics.mileTimeSeconds(), false, "s avg");
+            displayTextFlow(monthlySleepSummaryFlow, metrics.sleepHours(), false, "h");
+            LocalDate start = today.withDayOfMonth(1);
+            setDataStatus(view, "Loaded backend data from " + start + " through " + today + ".");
+        }
+    }
+
+    private void setDataStatus(String view, String message) {
+        if (HOME_VIEW.equals(view) && homeDataStatusLabel != null) {
+            homeDataStatusLabel.setText(message);
+        } else if ("DailyOverview.fxml".equals(view) && dailyStatusLabel != null) {
+            dailyStatusLabel.setText(message);
+        } else if (GOALS_VIEW.equals(view) && goalsDataStatusLabel != null) {
+            goalsDataStatusLabel.setText(message);
+        } else if (periodOverviewStatusLabel != null) {
+            periodOverviewStatusLabel.setText(message);
+        }
+    }
+
+    private static void displayMetric(
+            Label label, Double value, boolean integer, String unit) {
+        if (label != null) {
+            label.setText(formatMetric(value, integer, unit));
+        }
+    }
+
+    private static void setInputMetric(TextField field, Double value, boolean integer) {
+        if (field != null) {
+            field.setText(value == null ? "" : formatNumber(value, integer));
+        }
+    }
+
+    private static void displayTextFlow(
+            TextFlow flow, Double value, boolean integer, String unit) {
+        if (flow == null || flow.getChildren().isEmpty()
+                || !(flow.getChildren().get(0) instanceof Text text)) {
+            throw new IllegalStateException("An overview metric text flow is missing.");
+        }
+        text.setText(formatMetric(value, integer, unit));
+    }
+
+    private static String formatMetric(Double value, boolean integer, String unit) {
+        return value == null ? "No data" : formatNumber(value, integer) + " " + unit;
+    }
+
+    private static String formatNumber(double value, boolean integer) {
+        return integer
+                ? String.format(Locale.ROOT, "%,.0f", value)
+                : String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    private static DashboardMetrics fetchDashboardMetrics(int userId, LocalDate today)
+            throws IOException {
+        LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate monthStart = today.withDayOfMonth(1);
+        LocalDate rangeStart = weekStart.isBefore(monthStart) ? weekStart : monthStart;
+        List<DailyMetrics> days = fetchDateRange(userId, rangeStart, today);
+        return new DashboardMetrics(
+                summarize(days, today, today),
+                summarize(days, weekStart, today),
+                summarize(days, monthStart, today));
+    }
+
+    private static PeriodMetrics fetchPeriodMetrics(
+            int userId, LocalDate start, LocalDate end) throws IOException {
+        return summarize(fetchDateRange(userId, start, end), start, end);
+    }
+
+    private static List<DailyMetrics> fetchDateRange(
+            int userId, LocalDate start, LocalDate end) throws IOException {
+        List<DailyMetrics> days = new ArrayList<>();
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+            days.add(fetchDailyMetrics(userId, date));
+        }
+        return days;
+    }
+
+    private static DailyMetrics fetchDailyMetrics(int userId, LocalDate date) throws IOException {
+        JSONObject requestBody = new JSONObject().put("entryDate", date.toString());
+        JSONObject response = sendIpcpRequest(IPCP_GET, userId, requestBody);
+        JSONObject fitnessData = response.optJSONObject("fitnessData");
+        JSONObject nutritionData = response.optJSONObject("nutritionData");
+        if (fitnessData == null || nutritionData == null) {
+            throw new IOException("Backend response is missing health-data fields.");
+        }
+        return new DailyMetrics(
+                date,
+                readMetric(fitnessData, "steps"),
+                readMetric(nutritionData, "calories"),
+                readMetric(nutritionData, "protein"),
+                readMetric(nutritionData, "carbs"),
+                readMetric(nutritionData, "fat"),
+                readMetric(fitnessData, "lapTimeSeconds"),
+                readMetric(fitnessData, "mileTimeSeconds"),
+                readMetric(response, "hoursSlept"));
+    }
+
+    private static List<String> fetchBackendGoals(int userId, LocalDate date)
+            throws IOException {
+        JSONObject requestBody = new JSONObject().put("entryDate", date.toString());
+        JSONObject response = sendIpcpRequest(IPCP_GET, userId, requestBody);
+        Object rawGoals = response.opt("goals");
+        if (!(rawGoals instanceof JSONArray goalsArray)) {
+            throw new IOException("Backend response is missing the goals list.");
+        }
+
+        List<String> goals = new ArrayList<>();
+        for (int index = 0; index < goalsArray.length(); index++) {
+            Object goal = goalsArray.opt(index);
+            if (!(goal instanceof String text)) {
+                throw new IOException("Backend returned an invalid goal value.");
+            }
+            if (!text.isBlank()) {
+                goals.add(text);
+            }
+        }
+        return List.copyOf(goals);
+    }
+
+    private static Double readMetric(JSONObject object, String field) throws IOException {
+        Object rawValue = object.opt(field);
+        if (!(rawValue instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+            throw new IOException("Backend returned an invalid '" + field + "' value.");
+        }
+        double value = number.doubleValue();
+        if (value == -3.0) {
+            return null;
+        }
+        if (value < 0.0) {
+            throw new IOException("Backend returned a negative '" + field + "' value.");
+        }
+        return value;
+    }
+
+    private static PeriodMetrics summarize(
+            List<DailyMetrics> days, LocalDate start, LocalDate end) throws IOException {
+        double steps = 0.0;
+        double calories = 0.0;
+        double protein = 0.0;
+        double carbs = 0.0;
+        double fat = 0.0;
+        double lapTimeSeconds = 0.0;
+        double mileTimeSeconds = 0.0;
+        double sleepHours = 0.0;
+        boolean hasSteps = false;
+        boolean hasCalories = false;
+        boolean hasProtein = false;
+        boolean hasCarbs = false;
+        boolean hasFat = false;
+        int lapTimeCount = 0;
+        int mileTimeCount = 0;
+        boolean hasSleep = false;
+        for (DailyMetrics day : days) {
+            if (day.date().isBefore(start) || day.date().isAfter(end)) {
+                continue;
+            }
+            if (day.steps() != null) {
+                steps += day.steps();
+                hasSteps = true;
+            }
+            if (day.calories() != null) {
+                calories += day.calories();
+                hasCalories = true;
+            }
+            if (day.protein() != null) {
+                protein += day.protein();
+                hasProtein = true;
+            }
+            if (day.carbs() != null) {
+                carbs += day.carbs();
+                hasCarbs = true;
+            }
+            if (day.fat() != null) {
+                fat += day.fat();
+                hasFat = true;
+            }
+            if (day.lapTimeSeconds() != null) {
+                lapTimeSeconds += day.lapTimeSeconds();
+                lapTimeCount++;
+            }
+            if (day.mileTimeSeconds() != null) {
+                mileTimeSeconds += day.mileTimeSeconds();
+                mileTimeCount++;
+            }
+            if (day.sleepHours() != null) {
+                sleepHours += day.sleepHours();
+                hasSleep = true;
+            }
+        }
+        if (!Double.isFinite(steps) || !Double.isFinite(calories)
+                || !Double.isFinite(protein) || !Double.isFinite(carbs)
+                || !Double.isFinite(fat) || !Double.isFinite(lapTimeSeconds)
+                || !Double.isFinite(mileTimeSeconds) || !Double.isFinite(sleepHours)) {
+            throw new IOException("Backend data exceeded supported numeric limits.");
+        }
+        return new PeriodMetrics(
+                hasSteps ? steps : null,
+                hasCalories ? calories : null,
+                hasProtein ? protein : null,
+                hasCarbs ? carbs : null,
+                hasFat ? fat : null,
+                lapTimeCount == 0 ? null : lapTimeSeconds / lapTimeCount,
+                mileTimeCount == 0 ? null : mileTimeSeconds / mileTimeCount,
+                hasSleep ? sleepHours : null);
+    }
+
+    private static String formatPeriodDetails(PeriodMetrics metrics) {
+        return "Carbs: " + formatMetric(metrics.carbs(), false, "g")
+                + " | Fat: " + formatMetric(metrics.fat(), false, "g")
+                + " | Avg lap: " + formatMetric(metrics.lapTimeSeconds(), false, "s")
+                + " | Avg mile: " + formatMetric(metrics.mileTimeSeconds(), false, "s");
+    }
+
+    /** Sends an empty-body account IPCP packet and checks its response status. */
     private static void sendAccountRequest(byte type, int id) throws IOException {
+        sendIpcpRequest(type, id, null);
+    }
+
+    private static JSONObject sendIpcpRequest(
+            byte type, int id, JSONObject requestBody) throws IOException {
         synchronized (Main.class) {
             int version;
             int status;
-            byte[] body;
+            byte[] responseBody;
             try {
                 openBackendPipes();
-                // Encode the six-byte header and four-byte length for an empty body.
-                ByteBuffer request = ByteBuffer.allocate(IPCP_REQUEST_SIZE)
+                byte[] requestBodyBytes = requestBody == null
+                        ? new byte[0]
+                        : requestBody.toString().getBytes(StandardCharsets.UTF_8);
+                ByteBuffer request = ByteBuffer.allocate(IPCP_REQUEST_SIZE + requestBodyBytes.length)
                         .order(ByteOrder.BIG_ENDIAN);
-                request.put(IPCP_VERSION).put(type).putInt(id).putInt(0);
+                request.put(IPCP_VERSION).put(type).putInt(id).putInt(requestBodyBytes.length);
+                request.put(requestBodyBytes);
                 backendOutput.write(request.array());
                 backendOutput.flush();
 
@@ -584,8 +1204,8 @@ public class Main extends Application {
                 if (bodyLength < 0 || bodyLength > MAX_RESPONSE_BODY_BYTES) {
                     throw new IOException("Backend returned an invalid response.");
                 }
-                body = new byte[bodyLength];
-                backendInput.readFully(body);
+                responseBody = new byte[bodyLength];
+                backendInput.readFully(responseBody);
             } catch (IOException e) {
                 closeBackendPipes();
                 throw e;
@@ -593,10 +1213,18 @@ public class Main extends Application {
 
             if (version != IPCP_VERSION
                     || (status != IPCP_OK && status != IPCP_OK_NO_CONTENT)) {
-                String detail = new String(body, StandardCharsets.UTF_8).trim();
+                String detail = new String(responseBody, StandardCharsets.UTF_8).trim();
                 throw new IOException(detail.isEmpty()
-                        ? "Backend rejected the account request (status " + status + ")."
-                        : "Backend rejected the account request: " + detail);
+                        ? "Backend rejected the IPCP request (status " + status + ")."
+                        : "Backend rejected the IPCP request: " + detail);
+            }
+            if (responseBody.length == 0) {
+                return new JSONObject();
+            }
+            try {
+                return new JSONObject(new String(responseBody, StandardCharsets.UTF_8));
+            } catch (JSONException e) {
+                throw new IOException("Backend returned an invalid JSON response.", e);
             }
         }
     }
@@ -645,27 +1273,17 @@ public class Main extends Application {
         }
     }
 
-    /** Flushes the username-to-ID and password-verifier mapping to local storage. */
-    private void flushPreferences() throws IOException {
-        try {
-            accountPreferences.flush();
-        } catch (BackingStoreException e) {
-            throw new IOException("Could not save this account on the device.", e);
+    /** Displays validation or backend errors on the login screen. */
+    private void setLoginStatus(String message) {
+        if (loginErrorLabel != null) {
+            loginErrorLabel.setText(message);
+            loginErrorLabel.setDisable(false);
         }
     }
 
-    /** Prevents duplicate login requests while the background request is active. */
-    private void setLoginFormDisabled(boolean disabled) {
-        UsernameField.setDisable(disabled);
-        passwordField.setDisable(disabled);
-        loginButton.setDisable(disabled);
-    }
-
-    /** Displays validation or backend errors on the login screen. */
-    private void setLoginStatus(String message) {
-        if (errorMessage != null) {
-            errorMessage.setText(message);
-            errorMessage.setDisable(false);
+    private void setSignupStatus(String message) {
+        if (signupStatusLabel != null) {
+            signupStatusLabel.setText(message);
         }
     }
 
@@ -675,334 +1293,43 @@ public class Main extends Application {
         closeBackendPipes();
     }
 
-    /** Connects the daily overview's current-amount inputs to saved preferences. */
-    private void initializeDailyCurrentInputs() {
-        configureCurrentInput(dailyStepsCurrentInput, "current.daily.steps", true);
-        configureCurrentInput(dailyWaterCurrentInput, "current.daily.water", false);
-        configureCurrentInput(dailyCaloriesCurrentInput, "current.daily.calories", true);
-        configureCurrentInput(dailySleepCurrentInput, "current.daily.sleep", false);
+    private void initializeDailyFields() {
+        configureDailyDataField(dailyStepsField);
+        configureDailyDataField(dailyCaloriesField);
+        configureDailyDataField(dailyProteinField);
+        configureDailyDataField(dailyCarbsField);
+        configureDailyDataField(dailyFatField);
+        configureDailyDataField(dailyLapTimeField);
+        configureDailyDataField(dailyMileTimeField);
+        configureDailyDataField(dailySleepField);
+        if (dailySaveButton == null) {
+            throw new IllegalStateException("A Daily Overview health-data control is missing.");
+        }
+        dailySaveButton.setOnAction(event -> reportUnsupportedHealthDataSave());
+        if (dailyStatusLabel != null) {
+            dailyStatusLabel.setText("Loading daily values from backend...");
+        }
     }
 
-    /** Connects all daily, weekly, and monthly goal fields to saved preferences. */
-    private void initializeGoalInputs() {
-        configureGoalInput(dailyStepsGoalInput, "daily.steps", true);
-        configureGoalInput(weeklyStepsGoalInput, "weekly.steps", true);
-        configureGoalInput(monthlyStepsGoalInput, "monthly.steps", true);
-        configureGoalInput(dailyWaterGoalInput, "daily.water", false);
-        configureGoalInput(weeklyWaterGoalInput, "weekly.water", false);
-        configureGoalInput(monthlyWaterGoalInput, "monthly.water", false);
-        configureGoalInput(dailyCaloriesGoalInput, "daily.calories", true);
-        configureGoalInput(weeklyCaloriesGoalInput, "weekly.calories", true);
-        configureGoalInput(monthlyCaloriesGoalInput, "monthly.calories", true);
-        configureGoalInput(dailySleepGoalInput, "daily.sleep", false);
-        configureGoalInput(weeklySleepGoalInput, "weekly.sleep", false);
-        configureGoalInput(monthlySleepGoalInput, "monthly.sleep", false);
+    private void initializeGoalsView() {
+        if (backendGoalsList == null || goalsDataStatusLabel == null) {
+            throw new IllegalStateException("A Goals view control is missing.");
+        }
+        backendGoalsList.getItems().clear();
+        goalsDataStatusLabel.setText("Loading goals from backend...");
     }
 
-    /**
-     * Loads a daily current amount and saves it when Enter is pressed or focus leaves.
-     *
-     * @param field field containing the amount
-     * @param preferenceKey key used to persist the amount
-     * @param integer whether the amount must be a whole number
-     */
-    private void configureCurrentInput(TextField field, String preferenceKey, boolean integer) {
-        if (field == null || currentAmountStatusLabel == null) {
+    private void reportUnsupportedHealthDataSave() {
+        setDataStatus("DailyOverview.fxml",
+                "Cannot save safely: backend PUT requires a goal and appends it on every save; "
+                        + "backend DELETE is not implemented.");
+    }
+
+    private void configureDailyDataField(TextField field) {
+        if (field == null || dailyStatusLabel == null) {
             throw new IllegalStateException("A Daily Overview amount input is missing.");
         }
-
-        field.setTextFormatter(new TextFormatter<String>(change ->
-                isValidAmount(change.getControlNewText(), integer) ? change : null));
-        field.setText(goalPreferences.get(preferenceKey, "0"));
-        field.setOnAction(event -> saveCurrentAmount(field, preferenceKey, integer));
-        field.focusedProperty().addListener((observable, wasFocused, isFocused) -> {
-            if (wasFocused && !isFocused) {
-                saveCurrentAmount(field, preferenceKey, integer);
-            }
-        });
+        field.setPromptText("Loading; enter value if missing");
     }
 
-    /**
-     * Loads a goal into a text field, validates edits, and saves when editing is committed.
-     *
-     * @param field FXML text field for one goal
-     * @param preferenceKey key used to persist this goal
-     * @param integer whether the goal must be a whole number
-     */
-    private void configureGoalInput(TextField field, String preferenceKey, boolean integer) {
-        if (field == null) {
-            throw new IllegalStateException("Goal input is missing from the Settings view.");
-        }
-
-        field.setTextFormatter(new TextFormatter<String>(change ->
-                isValidAmount(change.getControlNewText(), integer) ? change : null));
-        field.setText(goalPreferences.get(preferenceKey, "0"));
-        field.setOnAction(event -> saveGoal(field, preferenceKey, integer));
-        field.focusedProperty().addListener((observable, wasFocused, isFocused) -> {
-            if (wasFocused && !isFocused) {
-                saveGoal(field, preferenceKey, integer);
-            }
-        });
-    }
-
-    /**
-     * Checks that a goal is a non-negative integer or finite decimal as required.
-     *
-     * @param value text being entered
-     * @param integer whether only whole numbers are allowed
-     * @return true when the text is empty during editing or contains a valid goal
-     */
-    private boolean isValidAmount(String value, boolean integer) {
-        if (value.isEmpty()) {
-            return true;
-        }
-
-        try {
-            if (integer) {
-                return value.matches("\\d+") && Integer.parseInt(value) >= 0;
-            }
-
-            if (!value.matches("\\d+(\\.\\d*)?")) {
-                return false;
-            }
-            double amount = Double.parseDouble(value);
-            return Double.isFinite(amount) && amount >= 0.0;
-        } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    /** Persists a daily amount and refreshes its summary and progress chart. */
-    private void saveCurrentAmount(TextField field, String preferenceKey, boolean integer) {
-        String value = field.getText().isEmpty() ? "0" : field.getText();
-        if (!isValidAmount(value, integer)) {
-            currentAmountStatusLabel.setText("Enter a valid non-negative current amount.");
-            return;
-        }
-
-        try {
-            goalPreferences.put(preferenceKey, value);
-            goalPreferences.flush();
-            field.setText(value);
-            currentAmountStatusLabel.setText("Current amount saved.");
-            updateCurrentValues();
-        } catch (BackingStoreException e) {
-            currentAmountStatusLabel.setText("Could not save current amount: " + e.getMessage());
-        }
-    }
-
-    /** Persists a committed goal and reports save success or failure in Settings. */
-    private void saveGoal(TextField field, String preferenceKey, boolean integer) {
-        String value = field.getText();
-        if (!value.isEmpty() && !isValidAmount(value, integer)) {
-            goalStatusLabel.setText("Enter a valid non-negative goal.");
-            return;
-        }
-
-        try {
-            String storedValue = value.isEmpty() ? "0" : value;
-            goalPreferences.put(preferenceKey, storedValue);
-            goalPreferences.flush();
-            field.setText(storedValue);
-            goalStatusLabel.setText("Goal saved.");
-            updateGoalDisplays();
-            updateGoalCharts();
-        } catch (BackingStoreException e) {
-            goalStatusLabel.setText("Could not save goal: " + e.getMessage());
-        }
-    }
-
-    /** Refreshes daily current values, goal fractions, and progress charts. */
-    private void updateCurrentValues() {
-        updateCurrentValue(dailyStepsValue, "current.daily.steps", true, "steps");
-        updateCurrentValue(dailyWaterValue, "current.daily.water", false, "L");
-        updateCurrentValue(dailyCaloriesValue, "current.daily.calories", true, "kcal");
-        updateCurrentValue(dailySleepValue, "current.daily.sleep", false, "h");
-        updateGoalDisplays();
-        updateGoalCharts();
-    }
-
-    /**
-     * Updates a Home summary label from its persisted daily amount.
-     *
-     * @param valueLabel summary label to update
-     * @param preferenceKey key holding the current amount
-     * @param integer whether the amount is formatted as a whole number
-     * @param unit display unit for the metric
-     */
-    private void updateCurrentValue(Label valueLabel, String preferenceKey,
-            boolean integer, String unit) {
-        if (valueLabel != null) {
-            valueLabel.setText(formatAmount(goalPreferences.get(preferenceKey, "0"), integer)
-                    + " " + unit);
-        }
-    }
-
-    /** Formats a persisted numeric amount for display. */
-    private String formatAmount(String value, boolean integer) {
-        return integer
-                ? "%,d".formatted(Integer.parseInt(value))
-                : "%.1f".formatted(Double.parseDouble(value));
-    }
-
-    /** Refreshes the daily, weekly, and monthly goal fractions from saved preferences. */
-    private void updateGoalDisplays() {
-        updateGoalFraction(dailyStepsValue, dailyStepsGoalValue, "daily.steps", true, "steps");
-        updateGoalFraction(dailyWaterValue, dailyWaterGoalValue, "daily.water", false, "L");
-        updateGoalFraction(dailyCaloriesValue, dailyCaloriesGoalValue,
-                "daily.calories", true, "kcal");
-        updateGoalFraction(dailySleepValue, dailySleepGoalValue, "daily.sleep", false, "h");
-        updateGoalFraction(weeklyStepsValue, weeklyStepsGoalValue, "weekly.steps", true, "steps");
-        updateGoalFraction(weeklyWaterValue, weeklyWaterGoalValue, "weekly.water", false, "L");
-        updateGoalFraction(weeklyCaloriesValue, weeklyCaloriesGoalValue,
-                "weekly.calories", true, "kcal");
-        updateGoalFraction(weeklySleepValue, weeklySleepGoalValue, "weekly.sleep", false, "h");
-        updateGoalFraction(monthlyStepsValue, monthlyStepsGoalValue,
-                "monthly.steps", true, "steps");
-        updateGoalFraction(monthlyWaterValue, monthlyWaterGoalValue,
-                "monthly.water", false, "L");
-        updateGoalFraction(monthlyCaloriesValue, monthlyCaloriesGoalValue,
-                "monthly.calories", true, "kcal");
-        updateGoalFraction(monthlySleepValue, monthlySleepGoalValue,
-                "monthly.sleep", false, "h");
-    }
-
-    /**
-     * Updates one goal label using the current label value and its saved target.
-     *
-     * @param currentValue label containing the current metric amount
-     * @param goalValue label to display the current/goal fraction
-     * @param preferenceKey key holding the saved goal
-     * @param integer whether the goal is formatted as a whole number
-     * @param unit display unit for the metric
-     */
-    private void updateGoalFraction(Label currentValue, Label goalValue,
-            String preferenceKey, boolean integer, String unit) {
-        if (currentValue == null || goalValue == null) {
-            return;
-        }
-
-        String currentText = currentValue.getText();
-        int unitSeparator = currentText.indexOf(' ');
-        if (unitSeparator < 0) {
-            throw new IllegalStateException("Metric value is missing its unit.");
-        }
-
-        String goal = goalPreferences.get(preferenceKey, "0");
-        String formattedGoal = integer
-                ? "%,d".formatted(Integer.parseInt(goal))
-                : "%.1f".formatted(Double.parseDouble(goal));
-        goalValue.setText(currentText.substring(0, unitSeparator)
-                + " / " + formattedGoal + " " + unit);
-    }
-
-    /** Regenerates charts for whichever overview view is currently loaded. */
-    private void updateGoalCharts() {
-        updateGoalChart(dailyStepsGraph, dailyStepsValue, "daily.steps", "steps");
-        updateGoalChart(dailyWaterGraph, dailyWaterValue, "daily.water", "L");
-        updateGoalChart(dailyCaloriesGraph, dailyCaloriesValue, "daily.calories", "kcal");
-        updateGoalChart(dailySleepGraph, dailySleepValue, "daily.sleep", "h");
-        updateGoalChart(weeklyStepsGraph, weeklyStepsValue, "weekly.steps", "steps");
-        updateGoalChart(weeklyWaterGraph, weeklyWaterValue, "weekly.water", "L");
-        updateGoalChart(weeklyCaloriesGraph, weeklyCaloriesValue, "weekly.calories", "kcal");
-        updateGoalChart(weeklySleepGraph, weeklySleepValue, "weekly.sleep", "h");
-        updateGoalChart(monthlyStepsGraph, monthlyStepsValue, "monthly.steps", "steps");
-        updateGoalChart(monthlyWaterGraph, monthlyWaterValue, "monthly.water", "L");
-        updateGoalChart(monthlyCaloriesGraph, monthlyCaloriesValue, "monthly.calories", "kcal");
-        updateGoalChart(monthlySleepGraph, monthlySleepValue, "monthly.sleep", "h");
-    }
-
-    /**
-     * Replaces a GraphOver container with a pie chart showing completed and remaining goal.
-     *
-     * @param graphContainer graph placeholder in an overview FXML
-     * @param currentValue label containing the current metric value
-     * @param preferenceKey key holding the saved goal
-     * @param unit display unit for the metric
-     */
-    private void updateGoalChart(StackPane graphContainer, Label currentValue,
-            String preferenceKey, String unit) {
-        if (graphContainer == null) {
-            return;
-        }
-
-        double current = readCurrentAmount(currentValue);
-        String savedGoal = goalPreferences.get(preferenceKey, "0");
-        double goal = Double.parseDouble(savedGoal);
-        PieChart chart = createGoalPieChart(current, goal, unit);
-        boolean integer = "steps".equals(unit) || "kcal".equals(unit);
-        Label amountLabel = new Label("%s / %s %s".formatted(
-                formatChartAmount(current, integer),
-                formatChartAmount(goal, integer), unit));
-        amountLabel.setFont(Font.font(20.0));
-        amountLabel.setWrapText(true);
-        amountLabel.setMaxWidth(300.0);
-
-        HBox chartWithAmount = new HBox(18.0, chart, amountLabel);
-        chartWithAmount.setAlignment(Pos.CENTER);
-        graphContainer.getChildren().setAll(chartWithAmount);
-    }
-
-    /**
-     * Creates a pie chart for the fulfilled portion of a goal, capping progress at 100%.
-     *
-     * @param current amount completed so far
-     * @param goal target amount
-     * @param unit display unit for the metric
-     * @return pie chart showing completed and remaining amounts
-     */
-    private PieChart createGoalPieChart(double current, double goal, String unit) {
-        PieChart chart = new PieChart();
-        chart.setAnimated(false);
-        chart.setLabelsVisible(false);
-        chart.setLegendVisible(false);
-        chart.setPrefSize(280.0, 220.0);
-        chart.setMaxSize(280.0, 220.0);
-
-        if (goal <= 0.0) {
-            chart.setTitle("0%");
-            Tooltip.install(chart, new Tooltip("Goal is 0 " + unit + "; no progress slice is shown."));
-            return chart;
-        }
-
-        double completed = Math.min(current, goal);
-        double remaining = goal - completed;
-        chart.getData().setAll(
-                new PieChart.Data("Completed", completed),
-                new PieChart.Data("Remaining", remaining));
-        chart.setTitle("%.0f%%".formatted(completed / goal * 100.0));
-        boolean integer = "steps".equals(unit) || "kcal".equals(unit);
-        Tooltip.install(chart, new Tooltip("%s / %s %s".formatted(
-                formatChartAmount(current, integer), formatChartAmount(goal, integer), unit)));
-        return chart;
-    }
-
-    /** Formats a chart amount as an integer count or a one-decimal measurement. */
-    private String formatChartAmount(double amount, boolean integer) {
-        return integer ? "%,.0f".formatted(amount) : "%.1f".formatted(amount);
-    }
-
-    /**
-     * Reads the numeric portion of a current-value label for use in goal charts.
-     *
-     * @param valueLabel label containing a formatted amount and unit
-     * @return the current amount
-     */
-    private double readCurrentAmount(Label valueLabel) {
-        if (valueLabel == null) {
-            throw new IllegalStateException("Current metric value is not available.");
-        }
-
-        String text = valueLabel.getText();
-        int unitSeparator = text.indexOf(' ');
-        if (unitSeparator < 0) {
-            throw new IllegalStateException("Metric value is missing its unit.");
-        }
-
-        double value = Double.parseDouble(text.substring(0, unitSeparator).replace(",", ""));
-        if (!Double.isFinite(value) || value < 0.0) {
-            throw new IllegalStateException("Current metric value must be finite and non-negative.");
-        }
-        return value;
-    }
 }

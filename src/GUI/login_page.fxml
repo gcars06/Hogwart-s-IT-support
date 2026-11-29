@@ -17,11 +17,11 @@
             <Menu mnemonicParsing="false" text="Home">
                <items>
                   <MenuItem mnemonicParsing="false" onAction="#navigate" text="Home" />
-                  <MenuItem fx:id="DailyMenuButton" mnemonicParsing="false" onAction="#navigate" text="Daily" />
-                  <MenuItem fx:id="WeeklyMenuButton" mnemonicParsing="false" onAction="#navigate" text="Weekly" />
-                  <MenuItem fx:id="MonthlyMenuButton" mnemonicParsing="false" onAction="#navigate" text="Monthly" />
-                  <MenuItem fx:id="GoalsMenuButton" mnemonicParsing="false" text="Goals" />
-                  <MenuItem fx:id="SettingsMenuButton" mnemonicParsing="false" text="Settings" />
+                  <MenuItem fx:id="dailyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Daily" />
+                  <MenuItem fx:id="weeklyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Weekly" />
+                  <MenuItem fx:id="monthlyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Monthly" />
+                  <MenuItem fx:id="goalsMenuItem" mnemonicParsing="false" text="Goals" />
+                  <MenuItem fx:id="settingsMenuItem" mnemonicParsing="false" text="Settings" />
                </items>
             </Menu>
          </menus>
@@ -31,9 +31,10 @@
             <Font size="24.0" />
          </font>
       </Label>
-      <TextField fx:id="UsernameField" maxWidth="250.0" promptText="Username" />
-      <PasswordField fx:id="passwordField" maxWidth="250.0" promptText="Password" />
-      <Label fx:id="errorMessage" disable="true" text="Error Message" textFill="#ff0900" />
-      <Button fx:id="loginButton" maxWidth="250.0" mnemonicParsing="false" text="Log in" />
+      <TextField fx:id="loginUsernameField" maxWidth="250.0" promptText="Username" />
+      <PasswordField fx:id="loginPasswordField" maxWidth="250.0" promptText="Password" />
+      <Label fx:id="loginErrorLabel" disable="true" text="Error Message" textFill="#ff0900" />
+      <Button fx:id="loginSubmitButton" maxWidth="250.0" mnemonicParsing="false" text="Log in" />
+      <Button fx:id="loginSignupButton" maxWidth="250.0" mnemonicParsing="false" text="Sign up" />
    </children>
 </VBox>
