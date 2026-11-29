@@ -6,7 +6,7 @@ JAVA_RELEASE ?= 25
 JAVA_FLAGS = -cp ".:../../lib/json-java/json.jar"
 
 comp:
-	$(CPP_CC) -o test_server -I ../../lib/json-cpp/include server/unit_test.cpp
+	$(CPP_CC) -o test_server -I ../../lib/json-cpp/include -I ../Storage server/unit_test.cpp ../Storage/storage.cpp -lsqlite3
 	$(JAVA_CC) --release $(JAVA_RELEASE) $(JAVA_FLAGS) -d . client/*.java
 
 server: comp
