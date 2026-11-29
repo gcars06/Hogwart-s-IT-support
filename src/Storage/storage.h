@@ -15,6 +15,7 @@ struct NutritionData {
     double protein;
     double carbs;
     double fat;
+    double water;
 };
 //structure for Fitness to hold multiple variables
 struct FitnessData {
@@ -47,7 +48,7 @@ class Storage {
         FitnessData get_fitness(int user_id, const std::string& entry_date);
         // ----------NUTRITION----------
         //saves nutrition facts
-        bool save_nutrition(int user_id, const std::string& entry_date, double calories, double protein, double carbs, double fat);
+        bool save_nutrition(int user_id, const std::string& entry_date, double calories, double protein, double carbs, double fat, double water);
         //retreives ALL user nutrition facts 
         NutritionData get_nutrition(int user_id, const std::string& entry_date);
         // ----------SLEEP----------
@@ -57,9 +58,9 @@ class Storage {
         double get_hours_slept(int user_id, const std::string& entry_date);
         // ----------GOALS----------
         //saving goals 
-        bool save_goal(int user_id, const std::string& goal_text);
+        bool save_goal(int user_id, const std::string& goal_name, double goal_val);
         //retrieve goals
-        std::vector<std::string> get_goals(int user_id);
+        double get_goal(int user_id, const std::string& goal_name);
 
 
     private:
