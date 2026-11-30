@@ -60,7 +60,7 @@
     </MenuBar>
     <AnchorPane maxHeight="-1.0" maxWidth="-1.0" prefHeight="720.0" prefWidth="1280.0" VBox.vgrow="ALWAYS">
          <children>
-            <TitledPane fx:id="DailyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="128.0" layoutY="14.0" prefHeight="311.0" prefWidth="1676.0" text="Daily" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
+            <TitledPane fx:id="DailyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="128.0" prefHeight="311.0" prefWidth="1676.0" text="Daily" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
               <content>
                 <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="274.0" prefWidth="874.0">
                      <children>
@@ -204,7 +204,7 @@
                   <Font size="17.0" />
                </font>
             </TitledPane>
-            <TitledPane fx:id="WeeklyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="7.0" layoutY="325.0" text="Weekly" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
+            <TitledPane fx:id="WeeklyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="128.0" layoutY="311.0" text="Weekly" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
                <content>
                   <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="274.0" prefWidth="874.0">
                      <children>
@@ -348,7 +348,7 @@
                   <Font size="17.0" />
                </font>
             </TitledPane>
-            <TitledPane fx:id="MonthlyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="7.0" layoutY="636.0" text="Monthly" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
+            <TitledPane fx:id="MonthlyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="128.0" layoutY="622.0" text="Monthly" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
                <content>
                   <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="274.0" prefWidth="874.0">
                      <children>
@@ -492,7 +492,7 @@
                   <Font size="17.0" />
                </font>
             </TitledPane>
-            <TitledPane fx:id="dateTitlePane" alignment="CENTER" animated="false" collapsible="false" expanded="false" layoutX="810.0" layoutY="947.0" prefHeight="20.0" prefWidth="301.0" text="Date">
+            <TitledPane fx:id="dateTitlePane" alignment="CENTER" animated="false" collapsible="false" expanded="false" layoutX="810.0" layoutY="934.0" prefHeight="20.0" prefWidth="301.0" text="Date" AnchorPane.leftAnchor="810.0" AnchorPane.rightAnchor="810.0">
               <content>
                 <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="0.0" prefWidth="299.0" />
               </content>
@@ -500,7 +500,7 @@
                   <Font size="20.0" />
                </font>
             </TitledPane>
-            <Button fx:id="homeSettingsButton" layoutX="909.0" layoutY="990.0" mnemonicParsing="false" onAction="#navigate" prefHeight="36.0" prefWidth="103.0" text="Settings" textAlignment="CENTER">
+            <Button fx:id="homeSettingsButton" layoutX="850.0" layoutY="977.0" mnemonicParsing="false" onAction="#navigate" prefHeight="43.0" prefWidth="260.0" text="Settings" textAlignment="CENTER" AnchorPane.leftAnchor="810.0" AnchorPane.rightAnchor="810.0">
                <font>
                   <Font size="20.0" />
                </font>

@@ -7,6 +7,7 @@
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
@@ -26,15 +27,23 @@
             </Menu>
          </menus>
       </MenuBar>
-      <Label text="Health App Login">
-         <font>
-            <Font size="24.0" />
-         </font>
-      </Label>
-      <TextField fx:id="loginUsernameField" maxWidth="250.0" promptText="Username" />
-      <PasswordField fx:id="loginPasswordField" maxWidth="250.0" promptText="Password" />
-      <Label fx:id="loginErrorLabel" disable="true" text="Error Message" textFill="#ff0900" />
-      <Button fx:id="loginSubmitButton" maxWidth="250.0" mnemonicParsing="false" text="Log in" />
-      <Button fx:id="loginSignupButton" maxWidth="250.0" mnemonicParsing="false" text="Sign up" />
+      <StackPane VBox.vgrow="ALWAYS">
+         <children>
+            <VBox alignment="CENTER" spacing="18.0">
+               <children>
+                  <Label text="Health App Login">
+                     <font>
+                        <Font size="24.0" />
+                     </font>
+                  </Label>
+                  <TextField fx:id="loginUsernameField" maxWidth="250.0" promptText="Username" />
+                  <PasswordField fx:id="loginPasswordField" maxWidth="250.0" promptText="Password" />
+                  <Label fx:id="loginErrorLabel" disable="true" text="Error Message" textFill="#ff0900" />
+                  <Button fx:id="loginSubmitButton" maxWidth="250.0" mnemonicParsing="false" text="Log in" />
+                  <Button fx:id="loginSignupButton" maxWidth="250.0" mnemonicParsing="false" text="Sign up" />
+               </children>
+            </VBox>
+         </children>
+      </StackPane>
    </children>
 </VBox>

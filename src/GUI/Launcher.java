@@ -1,12 +1,13 @@
 package GUI;
 
 import java.io.IOException;
-import java.nio.file.LinkOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
+
 import javafx.application.Application;
 
 /**
@@ -14,6 +15,7 @@ import javafx.application.Application;
  * The backend process remains owned by this launcher for the GUI's lifetime.
  */
 public final class Launcher {
+    // The launcher owns the server process and waits for its FIFO endpoints.
     private static final String BACKEND_EXECUTABLE = "health-support-server";
     private static final Duration STARTUP_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration SHUTDOWN_TIMEOUT = Duration.ofSeconds(5);
@@ -133,6 +135,7 @@ public final class Launcher {
 
         try {
             if (backend.isAlive()) {
+                // Give the server's signal handler a chance to close its pipes.
                 Process signal = new ProcessBuilder(
                         "kill", "-TERM", Long.toString(backend.pid()))
                         .start();

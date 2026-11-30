@@ -82,17 +82,17 @@
                               <TitledPane animated="false" collapsible="false" text="Water (L)" GridPane.columnIndex="2" GridPane.rowIndex="1">
                                  <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyWaterField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyWaterGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
                               </TitledPane>
-                              <TitledPane animated="false" collapsible="false" text="Lap time (seconds)" GridPane.rowIndex="2">
-                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyLapTimeField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyLapTimeGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              <TitledPane animated="false" collapsible="false" text="Lap time (minutes:seconds)" GridPane.rowIndex="2">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyLapTimeField" alignment="CENTER" promptText="MM:SS; blank saves as 0" /><PieChart fx:id="dailyLapTimeGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
                               </TitledPane>
-                              <TitledPane animated="false" collapsible="false" text="Mile time (seconds)" GridPane.columnIndex="1" GridPane.rowIndex="2">
-                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyMileTimeField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyMileTimeGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              <TitledPane animated="false" collapsible="false" text="Mile time (minutes:seconds)" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyMileTimeField" alignment="CENTER" promptText="MM:SS; blank saves as 0" /><PieChart fx:id="dailyMileTimeGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
                               </TitledPane>
                               <TitledPane animated="false" collapsible="false" text="Sleep (hours)" GridPane.columnIndex="2" GridPane.rowIndex="2">
                                  <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailySleepField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailySleepGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
                               </TitledPane>
                               <Button fx:id="dailySaveButton" mnemonicParsing="false" text="Save All Data"
-                                      GridPane.columnIndex="2" GridPane.halignment="RIGHT" GridPane.rowIndex="3" />
+                                      GridPane.columnIndex="1" GridPane.halignment="CENTER" GridPane.rowIndex="3" />
                            </children>
                         </GridPane>
                      </children>
