@@ -233,6 +233,17 @@ put_wrapper(const IPCPRequest & req)
 
 } // IPCPResponse put_wrapper()
 
+IPCPResponse
+delete_account(IPCPRequest & req)
+{
+    if(!GLOBAL userID_valid)
+        return IPCPResponse(IPCP_VERSION, OK_NO_CONTENT);
+
+    return storage.delete_user_id(req.userID) ?
+        IPCPResponse(IPCP_VERSION, OK_NO_CONTENT) :
+        IPCPResponse(IPCP_VERSION, SERVER_ERROR, R"({"message": "Failed to delete account"})"_json);
+}
+
 [[noreturn]] void
 listen(void)
 {
@@ -263,7 +274,7 @@ listen(void)
                 res = put_wrapper(req);
                 break;
             case DELETE:
-                // Still need to implement
+                res = delete_account(req);
                 break;
             case LOGIN:
                 res = account::login(req);
