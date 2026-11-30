@@ -23,6 +23,11 @@ struct FitnessData {
     int lap_time_seconds;
     int mile_time_seconds;
 };
+// Stores a goal's exact name and its numeric value.
+struct GoalData {
+    std::string name;
+    double value;
+};
 
 class Storage { 
     public:
@@ -61,6 +66,8 @@ class Storage {
         bool save_goal(int user_id, const std::string& goal_name, double goal_val);
         //retrieve goals
         double get_goal(int user_id, const std::string& goal_name);
+        //Retrieves every named goal and its value for a user
+        bool get_goals(int user_id, std::vector<GoalData>& goals);
 
 
     private:

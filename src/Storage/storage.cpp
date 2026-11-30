@@ -462,3 +462,43 @@ double Storage::get_goal(int user_id, const std::string& goal_name){
     sqlite3_finalize(statement);
     return goal;
 }
+
+bool Storage::get_goals(int user_id, std::vector<GoalData>& goals) {
+    goals.clear();
+    if(!initialized)
+        return false;
+
+    // Read the full name/value list because goal names are user-defined.
+    const char* sql = R"(
+        SELECT goal_name, goal_val
+        FROM Goals
+        WHERE user_id = ?
+        ORDER BY goal_name)";
+    sqlite3_stmt* statement = nullptr;
+    int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
+    if(result != SQLITE_OK) {
+        cerr << "Database error retrieving goals: " << sqlite3_errmsg(db) << endl;
+        return false;
+    }
+
+    sqlite3_bind_int(statement, 1, user_id);
+    while((result = sqlite3_step(statement)) == SQLITE_ROW) {
+        const unsigned char* name = sqlite3_column_text(statement, 0);
+        if(name == nullptr) {
+            sqlite3_finalize(statement);
+            goals.clear();
+            return false;
+        }
+        goals.push_back({
+            reinterpret_cast<const char*>(name),
+            sqlite3_column_double(statement, 1)
+        });
+    }
+    sqlite3_finalize(statement);
+    if(result != SQLITE_DONE) {
+        cerr << "Database error retrieving goals: " << sqlite3_errmsg(db) << endl;
+        goals.clear();
+        return false;
+    }
+    return true;
+}

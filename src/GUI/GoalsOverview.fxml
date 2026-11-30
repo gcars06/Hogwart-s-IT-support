@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuBar?>
 <?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.TitledPane?>
 <?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
 <VBox prefHeight="1080.0" prefWidth="1920.0"
-      xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
+      xmlns="http://javafx.com/javafx/27.0.1.1" xmlns:fx="http://javafx.com/fxml/1">
    <children>
       <MenuBar VBox.vgrow="NEVER">
          <menus>
@@ -26,18 +27,47 @@
             </Menu>
          </menus>
       </MenuBar>
-      <AnchorPane VBox.vgrow="ALWAYS">
+      <AnchorPane maxHeight="-1.0" maxWidth="-1.0" VBox.vgrow="ALWAYS">
          <children>
-            <Label layoutX="40.0" layoutY="30.0" text="Backend Goals">
-               <font><Font size="36.0" /></font>
-            </Label>
-            <Label fx:id="goalsDataStatusLabel" layoutX="40.0" layoutY="100.0"
-                   text="Loading goals from backend..." wrapText="true">
+            <Label fx:id="goalsDataStatusLabel" layoutX="128.0" layoutY="20.0"
+                   maxWidth="1664.0" text="Loading goals from backend..."
+                   AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
                <font><Font size="20.0" /></font>
             </Label>
-            <ListView fx:id="backendGoalsList" layoutX="40.0" layoutY="150.0"
-                      AnchorPane.bottomAnchor="40.0" AnchorPane.leftAnchor="40.0"
-                      AnchorPane.rightAnchor="40.0" AnchorPane.topAnchor="150.0" />
+            <TitledPane alignment="CENTER" animated="false" collapsible="false"
+                        layoutY="65.0" prefHeight="930.0" prefWidth="1664.0"
+                        text="Goals Overview" AnchorPane.bottomAnchor="65.0"
+                        AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0"
+                        AnchorPane.topAnchor="65.0">
+               <content>
+                  <HBox spacing="24.0" fillHeight="true">
+                     <children>
+                        <TitledPane animated="false" collapsible="false" text="Daily goals"
+                                    HBox.hgrow="ALWAYS" prefWidth="520.0">
+                           <content>
+                              <VBox fx:id="dailyGoalsEditor" spacing="12.0"
+                                    prefHeight="760.0" prefWidth="520.0" />
+                           </content>
+                        </TitledPane>
+                        <TitledPane animated="false" collapsible="false" text="Weekly goals"
+                                    HBox.hgrow="ALWAYS" prefWidth="520.0">
+                           <content>
+                              <VBox fx:id="weeklyGoalsEditor" spacing="12.0"
+                                    prefHeight="760.0" prefWidth="520.0" />
+                           </content>
+                        </TitledPane>
+                        <TitledPane animated="false" collapsible="false" text="Monthly goals"
+                                    HBox.hgrow="ALWAYS" prefWidth="520.0">
+                           <content>
+                              <VBox fx:id="monthlyGoalsEditor" spacing="12.0"
+                                    prefHeight="760.0" prefWidth="520.0" />
+                           </content>
+                        </TitledPane>
+                     </children>
+                  </HBox>
+               </content>
+               <font><Font size="24.0" /></font>
+            </TitledPane>
          </children>
       </AnchorPane>
    </children>

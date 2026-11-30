@@ -13,6 +13,7 @@
 // Includes
 #include <cstdint>
 #include <csignal>
+#include <cmath>
 
 #include "../IPCP/server/IPCP.hpp"
 #include "../Storage/storage.cpp"
@@ -57,13 +58,16 @@ fetch(const int32_t userID, const string * entry_date)
     NutritionData n_data = storage.get_nutrition(userID, *entry_date);
     FitnessData f_data = storage.get_fitness(userID, *entry_date);
     double hours_slept = storage.get_hours_slept(userID, *entry_date);
-    vector<string> goals = storage.get_goals(userID);
+    vector<GoalData> goals;
+    if(!storage.get_goals(userID, goals))
+        return err("goals");
 
     // Check NutritionData; -3 is a placeholder value
     if((n_data.calories < 0 && n_data.calories != STORAGE_PLACEHOLDER) ||
       (n_data.protein < 0 && n_data.protein != STORAGE_PLACEHOLDER) ||
       (n_data.carbs < 0 && n_data.carbs != STORAGE_PLACEHOLDER) ||
-      (n_data.fat < 0 && n_data.fat != STORAGE_PLACEHOLDER)) return err("nutrition");
+      (n_data.fat < 0 && n_data.fat != STORAGE_PLACEHOLDER) ||
+      (n_data.water < 0 && n_data.water != STORAGE_PLACEHOLDER)) return err("nutrition");
 
     // Check FitnessData; -3 is placeholder value
     if((f_data.steps < 0 && f_data.steps != STORAGE_PLACEHOLDER) ||
@@ -79,6 +83,7 @@ fetch(const int32_t userID, const string * entry_date)
         {"protein", n_data.protein},
         {"carbs", n_data.carbs},
         {"fat", n_data.fat},
+        {"water", n_data.water},
     };
     body["fitnessData"] = {
         {"steps", f_data.steps},
@@ -87,8 +92,13 @@ fetch(const int32_t userID, const string * entry_date)
     };
     body["hoursSlept"] = hours_slept;
     body["goals"] = json_t::array();
-    for(string goal : goals)
-        body["goals"].push_back(goal);
+    // Keep each goal's name and numeric value together in the response.
+    for(const GoalData& goal : goals) {
+        body["goals"].push_back({
+            {"name", goal.name},
+            {"value", goal.value}
+        });
+    }
 
     return IPCPResponse(
         /*version=*/IPCP_VERSION,
@@ -139,13 +149,31 @@ put(const int32_t userID, const string * entry_date, const json_t & body)
 
     // ===================================================================== //
 
+    // A water-only request must leave the other nutrition values unchanged.
+    if(body.contains("water"))
+    {
+        // This payload contains only entryDate and water.
+        if(body.size() != 2 || !body.at("water").is_number())
+            return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
+
+        const double water = body.at("water").get<double>();
+        if(!isfinite(water) || water < 0)
+            return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
+
+        if(!storage.save_nutrition(userID, *entry_date, -1, -1, -1, -1, water))
+            return err("water");
+
+        return IPCPResponse(IPCP_VERSION, OK_NO_CONTENT);
+    }
+
     if(!storage.save_nutrition(
         /*user_id=*/userID,
         /*entry_date=*/*entry_date,
         /*calories=*/body.at("nutritionData").at("calories").get<double>(),
         /*protein=*/body.at("nutritionData").at("protein").get<double>(),
         /*carbs=*/body.at("nutritionData").at("carbs").get<double>(),
-        /*fat=*/body.at("nutritionData").at("fat").get<double>()
+        /*fat=*/body.at("nutritionData").at("fat").get<double>(),
+        /*water=*/body.at("nutritionData").value("water", -1.0)
     )) return err("nutrition");
 
     if((!storage.save_steps(userID, *entry_date, body.at("fitnessData").at("steps").get<double>())) ||
@@ -155,9 +183,6 @@ put(const int32_t userID, const string * entry_date, const json_t & body)
 
     if(!storage.save_hours_slept(userID, *entry_date, body.at("hoursSlept").get<double>()))
         return err("sleep");
-
-    if(!storage.save_goal(userID, body.at("goal").get_ref<const string &>()))
-        return err("goal");
 
     return IPCPResponse(
         /*version=*/IPCP_VERSION,
@@ -171,6 +196,28 @@ put_wrapper(const IPCPRequest & req)
     // PUT/UPDATE request with no body creates a new account
     if(req.body.empty())
         return account::create(req.userID);
+
+    // Numeric goals are saved independently from dated health entries.
+    if(req.body.contains("goal") && !req.body.contains("entryDate"))
+    {
+        const json_t& goal = req.body.at("goal");
+        if(!goal.is_object() || !goal.contains("name")
+                || !goal.at("name").is_string() || !goal.contains("value")
+                || !goal.at("value").is_number()) {
+            return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
+        }
+
+        const string name = goal.at("name").get<string>();
+        const double value = goal.at("value").get<double>();
+        if(name.find_first_not_of(" \t\r\n") == string::npos
+                || !isfinite(value) || value < 0) {
+            return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
+        }
+        if(!storage.save_goal(req.userID, name, value)) {
+            return IPCPResponse(IPCP_VERSION, SERVER_ERROR);
+        }
+        return IPCPResponse(IPCP_VERSION, OK_NO_CONTENT);
+    }
 
     const string * entry_date = req.body.at("entryDate").get_ptr<const string *>();
     if(!entry_date)

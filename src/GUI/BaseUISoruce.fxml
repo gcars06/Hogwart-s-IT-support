@@ -42,7 +42,7 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
 
-<VBox prefHeight="1080.0" prefWidth="1920.0" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
+<VBox prefHeight="1080.0" prefWidth="1920.0" xmlns="http://javafx.com/javafx/27.0.1.1" xmlns:fx="http://javafx.com/fxml/1">
   <children>
     <MenuBar VBox.vgrow="NEVER">
       <menus>
@@ -60,7 +60,7 @@
     </MenuBar>
     <AnchorPane maxHeight="-1.0" maxWidth="-1.0" prefHeight="720.0" prefWidth="1280.0" VBox.vgrow="ALWAYS">
          <children>
-            <TitledPane fx:id="DailyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="7.0" layoutY="14.0" text="Daily">
+            <TitledPane fx:id="DailyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="128.0" layoutY="14.0" prefHeight="311.0" prefWidth="1676.0" text="Daily" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
               <content>
                 <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="274.0" prefWidth="874.0">
                      <children>
@@ -96,9 +96,6 @@
                               <Font size="20.0" />
                            </font>
                         </TitledPane>
-                        <Label fx:id="dailyDetailsLabel" layoutX="25.0" layoutY="220.0"
-                               prefWidth="820.0" prefHeight="45.0" wrapText="true"
-                               text="Additional backend data" />
                         <TitledPane fx:id="DailyCalories" animated="false" collapsible="false" layoutX="437.0" layoutY="25.0" text="Calories" textAlignment="CENTER">
                            <content>
                               <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
@@ -131,6 +128,75 @@
                               <Font size="20.0" />
                            </font>
                         </TitledPane>
+                        <TitledPane fx:id="DailyCarbs" animated="false" collapsible="false" layoutX="841.0" layoutY="25.0" text="Carbs" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="dailyCarbsValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 g">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="DailyFat" animated="false" collapsible="false" layoutX="1043.0" layoutY="25.0" text="Fat" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="dailyFatValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 g">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="DailyWater" animated="false" collapsible="false" layoutX="1245.0" layoutY="25.0" text="Water" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="dailyWaterValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 L">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="DailyLapTime" animated="false" collapsible="false" layoutX="1447.0" layoutY="25.0" text="Lap / Mile Time" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="dailyLapTimeValueLabel" alignment="CENTER" layoutX="10.0" layoutY="35.0" prefHeight="45.0" prefWidth="180.0" text="Lap: 0.0 s">
+                                       <font>
+                                          <Font size="18.0" />
+                                       </font>
+                                    </Label>
+                                    <Label fx:id="dailyMileTimeValueLabel" alignment="CENTER" layoutX="10.0" layoutY="105.0" prefHeight="45.0" prefWidth="180.0" text="Mile: 0.0 s">
+                                       <font>
+                                          <Font size="18.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
                      </children>
                   </AnchorPane>
               </content>
@@ -138,7 +204,7 @@
                   <Font size="17.0" />
                </font>
             </TitledPane>
-            <TitledPane fx:id="WeeklyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="7.0" layoutY="325.0" text="Weekly">
+            <TitledPane fx:id="WeeklyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="7.0" layoutY="325.0" text="Weekly" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
                <content>
                   <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="274.0" prefWidth="874.0">
                      <children>
@@ -174,9 +240,6 @@
                               <Font size="20.0" />
                            </font>
                         </TitledPane>
-                        <Label fx:id="weeklyDetailsLabel" layoutX="25.0" layoutY="220.0"
-                               prefWidth="820.0" prefHeight="45.0" wrapText="true"
-                               text="Additional backend data" />
                         <TitledPane fx:id="WeeklyCalories" animated="false" collapsible="false" layoutX="437.0" layoutY="25.0" text="Calories" textAlignment="CENTER">
                            <content>
                               <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
@@ -209,6 +272,75 @@
                               <Font size="20.0" />
                            </font>
                         </TitledPane>
+                        <TitledPane fx:id="WeeklyCarbs" animated="false" collapsible="false" layoutX="841.0" layoutY="25.0" text="Carbs" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="weeklyCarbsValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 g">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="WeeklyFat" animated="false" collapsible="false" layoutX="1043.0" layoutY="25.0" text="Fat" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="weeklyFatValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 g">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="WeeklyWater" animated="false" collapsible="false" layoutX="1245.0" layoutY="25.0" text="Water" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="weeklyWaterValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 L">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="WeeklyLapTime" animated="false" collapsible="false" layoutX="1447.0" layoutY="25.0" text="Lap / Mile Time" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="weeklyLapTimeValueLabel" alignment="CENTER" layoutX="10.0" layoutY="35.0" prefHeight="45.0" prefWidth="180.0" text="Lap: 0.0 s">
+                                       <font>
+                                          <Font size="18.0" />
+                                       </font>
+                                    </Label>
+                                    <Label fx:id="weeklyMileTimeValueLabel" alignment="CENTER" layoutX="10.0" layoutY="105.0" prefHeight="45.0" prefWidth="180.0" text="Mile: 0.0 s">
+                                       <font>
+                                          <Font size="18.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
                      </children>
                   </AnchorPane>
                </content>
@@ -216,7 +348,7 @@
                   <Font size="17.0" />
                </font>
             </TitledPane>
-            <TitledPane fx:id="MonthlyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="7.0" layoutY="636.0" text="Monthly">
+            <TitledPane fx:id="MonthlyGroup" alignment="CENTER" animated="false" collapsible="false" layoutX="7.0" layoutY="636.0" text="Monthly" AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
                <content>
                   <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="274.0" prefWidth="874.0">
                      <children>
@@ -252,9 +384,6 @@
                               <Font size="20.0" />
                            </font>
                         </TitledPane>
-                        <Label fx:id="monthlyDetailsLabel" layoutX="25.0" layoutY="220.0"
-                               prefWidth="820.0" prefHeight="45.0" wrapText="true"
-                               text="Additional backend data" />
                         <TitledPane fx:id="MonthlyCalories" animated="false" collapsible="false" layoutX="437.0" layoutY="25.0" text="Calories" textAlignment="CENTER">
                            <content>
                               <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
@@ -287,6 +416,75 @@
                               <Font size="20.0" />
                            </font>
                         </TitledPane>
+                        <TitledPane fx:id="MonthlyCarbs" animated="false" collapsible="false" layoutX="841.0" layoutY="25.0" text="Carbs" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="monthlyCarbsValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 g">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="MonthlyFat" animated="false" collapsible="false" layoutX="1043.0" layoutY="25.0" text="Fat" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="monthlyFatValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 g">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="MonthlyWater" animated="false" collapsible="false" layoutX="1245.0" layoutY="25.0" text="Water" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="monthlyWaterValueLabel" alignment="CENTER" layoutX="10.0" layoutY="65.0" prefHeight="45.0" prefWidth="180.0" text="0.0 L">
+                                       <font>
+                                          <Font size="24.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
+                        <TitledPane fx:id="MonthlyLapTime" animated="false" collapsible="false" layoutX="1447.0" layoutY="25.0" text="Lap / Mile Time" textAlignment="CENTER">
+                           <content>
+                              <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0">
+                                 <children>
+                                    <Label fx:id="monthlyLapTimeValueLabel" alignment="CENTER" layoutX="10.0" layoutY="35.0" prefHeight="45.0" prefWidth="180.0" text="Lap: 0.0 s">
+                                       <font>
+                                          <Font size="18.0" />
+                                       </font>
+                                    </Label>
+                                    <Label fx:id="monthlyMileTimeValueLabel" alignment="CENTER" layoutX="10.0" layoutY="105.0" prefHeight="45.0" prefWidth="180.0" text="Mile: 0.0 s">
+                                       <font>
+                                          <Font size="18.0" />
+                                       </font>
+                                    </Label>
+                                 </children>
+                              </AnchorPane>
+                           </content>
+                           <font>
+                              <Font size="20.0" />
+                           </font>
+                        </TitledPane>
                      </children>
                   </AnchorPane>
                </content>
@@ -294,7 +492,7 @@
                   <Font size="17.0" />
                </font>
             </TitledPane>
-            <TitledPane fx:id="dateTitlePane" alignment="CENTER" animated="false" collapsible="false" expanded="false" layoutX="912.0" layoutY="59.0" prefHeight="20.0" prefWidth="301.0" text="Date">
+            <TitledPane fx:id="dateTitlePane" alignment="CENTER" animated="false" collapsible="false" expanded="false" layoutX="810.0" layoutY="947.0" prefHeight="20.0" prefWidth="301.0" text="Date">
               <content>
                 <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="0.0" prefWidth="299.0" />
               </content>
@@ -302,14 +500,12 @@
                   <Font size="20.0" />
                </font>
             </TitledPane>
-            <Button fx:id="homeSettingsButton" layoutX="960.0" layoutY="527.0" mnemonicParsing="false" onAction="#navigate" prefHeight="81.0" prefWidth="205.0" text="Settings" textAlignment="CENTER">
+            <Button fx:id="homeSettingsButton" layoutX="909.0" layoutY="990.0" mnemonicParsing="false" onAction="#navigate" prefHeight="36.0" prefWidth="103.0" text="Settings" textAlignment="CENTER">
                <font>
-                  <Font size="32.0" />
+                  <Font size="20.0" />
                </font>
             </Button>
-            <Label fx:id="homeDataStatusLabel" layoutX="20.0" maxWidth="1800.0"
-                   text="Loading data from backend..." AnchorPane.bottomAnchor="8.0"
-                   AnchorPane.leftAnchor="20.0" />
+            <Label fx:id="homeDataStatusLabel" layoutX="20.0" maxWidth="1800.0" text="Loading data from backend..." AnchorPane.bottomAnchor="8.0" AnchorPane.leftAnchor="20.0" />
          </children>
     </AnchorPane>
   </children>

@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuBar?>
 <?import javafx.scene.control.MenuItem?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Button?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.TitledPane?>
+<?import javafx.scene.chart.PieChart?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -13,10 +15,9 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.text.Font?>
-<?import javafx.scene.text.Text?>
-<?import javafx.scene.text.TextFlow?>
 
-<VBox id="Daily" prefHeight="1080.0" prefWidth="1920.0" xmlns="http://javafx.com/javafx/27.0.1.1" xmlns:fx="http://javafx.com/fxml/1">
+<VBox id="Daily" prefHeight="1080.0" prefWidth="1920.0"
+      xmlns="http://javafx.com/javafx/27.0.1.1" xmlns:fx="http://javafx.com/fxml/1">
    <children>
       <MenuBar VBox.vgrow="NEVER">
          <menus>
@@ -32,71 +33,73 @@
             </Menu>
          </menus>
       </MenuBar>
-      <AnchorPane maxHeight="-1.0" maxWidth="-1.0" prefHeight="720.0" prefWidth="1280.0" VBox.vgrow="ALWAYS">
+      <AnchorPane maxHeight="-1.0" maxWidth="-1.0" VBox.vgrow="ALWAYS">
          <children>
-            <TextFlow id="DailyOverview" layoutX="860.0" layoutY="14.0" textAlignment="CENTER" AnchorPane.bottomAnchor="996.0" AnchorPane.leftAnchor="860.0" AnchorPane.rightAnchor="860.0" AnchorPane.topAnchor="14.0">
-               <children>
-                  <Text strokeType="OUTSIDE" strokeWidth="0.0" text="Daily Overview" textAlignment="CENTER" wrappingWidth="184.13000106811523">
-                     <font>
-                        <Font size="24.0" />
-                     </font>
-                  </Text>
-               </children>
-            </TextFlow>
-            <Label fx:id="dailyStatusLabel" layoutY="20.0" prefWidth="900.0"
-                   wrapText="true" text="Edit fields; backend saving is unavailable."
-                   AnchorPane.rightAnchor="30.0" AnchorPane.topAnchor="20.0">
+            <Label fx:id="dailyStatusLabel" layoutX="128.0" layoutY="20.0"
+                   maxWidth="1664.0" wrapText="true"
+                   text="Loading daily values. Blank fields are saved as 0."
+                   AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0">
                <font><Font size="20.0" /></font>
             </Label>
-            <GridPane id="MainGrid" hgap="24.0" vgap="24.0" layoutX="27.0" layoutY="73.0"
-                      AnchorPane.bottomAnchor="40.0" AnchorPane.leftAnchor="40.0"
-                      AnchorPane.rightAnchor="40.0" AnchorPane.topAnchor="75.0">
-              <columnConstraints>
-                <ColumnConstraints hgrow="SOMETIMES" prefWidth="220.0" />
-                <ColumnConstraints hgrow="ALWAYS" prefWidth="650.0" />
-                <ColumnConstraints hgrow="SOMETIMES" prefWidth="260.0" />
-                <ColumnConstraints hgrow="ALWAYS" prefWidth="650.0" />
-              </columnConstraints>
-              <rowConstraints>
-                <RowConstraints minHeight="70.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="70.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="70.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="70.0" vgrow="SOMETIMES" />
-                <RowConstraints minHeight="70.0" vgrow="SOMETIMES" />
-              </rowConstraints>
-              <children>
-                <Label text="Steps" />
-                <TextField fx:id="dailyStepsField" alignment="CENTER" promptText="Steps"
-                           GridPane.columnIndex="1" />
-                <Label text="Calories (kcal)" GridPane.columnIndex="2" />
-                <TextField fx:id="dailyCaloriesField" alignment="CENTER" promptText="Calories"
-                           GridPane.columnIndex="3" />
-
-                <Label text="Protein (g)" GridPane.rowIndex="1" />
-                <TextField fx:id="dailyProteinField" alignment="CENTER" promptText="Protein"
-                           GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                <Label text="Carbohydrates (g)" GridPane.columnIndex="2" GridPane.rowIndex="1" />
-                <TextField fx:id="dailyCarbsField" alignment="CENTER" promptText="Carbohydrates"
-                           GridPane.columnIndex="3" GridPane.rowIndex="1" />
-
-                <Label text="Fat (g)" GridPane.rowIndex="2" />
-                <TextField fx:id="dailyFatField" alignment="CENTER" promptText="Fat"
-                           GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                <Label text="Lap time (seconds)" GridPane.columnIndex="2" GridPane.rowIndex="2" />
-                <TextField fx:id="dailyLapTimeField" alignment="CENTER" promptText="Lap time"
-                           GridPane.columnIndex="3" GridPane.rowIndex="2" />
-
-                <Label text="Mile time (seconds)" GridPane.rowIndex="3" />
-                <TextField fx:id="dailyMileTimeField" alignment="CENTER" promptText="Mile time"
-                           GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                <Label text="Sleep (hours)" GridPane.columnIndex="2" GridPane.rowIndex="3" />
-                <TextField fx:id="dailySleepField" alignment="CENTER" promptText="Sleep"
-                           GridPane.columnIndex="3" GridPane.rowIndex="3" />
-
-                <Button fx:id="dailySaveButton" text="Save to Backend"
-                        GridPane.columnIndex="3" GridPane.halignment="RIGHT" GridPane.rowIndex="4" />
-              </children>
-            </GridPane>
+            <TitledPane alignment="CENTER" animated="false" collapsible="false"
+                        layoutY="65.0" prefHeight="930.0" prefWidth="1664.0"
+                        text="Daily Overview" AnchorPane.bottomAnchor="65.0"
+                        AnchorPane.leftAnchor="128.0" AnchorPane.rightAnchor="128.0"
+                        AnchorPane.topAnchor="65.0">
+               <content>
+                  <AnchorPane>
+                     <children>
+                        <GridPane hgap="24.0" vgap="24.0"
+                                  AnchorPane.bottomAnchor="24.0" AnchorPane.leftAnchor="24.0"
+                                  AnchorPane.rightAnchor="24.0" AnchorPane.topAnchor="24.0">
+                           <columnConstraints>
+                              <ColumnConstraints hgrow="SOMETIMES" prefWidth="500.0" />
+                              <ColumnConstraints hgrow="SOMETIMES" prefWidth="500.0" />
+                              <ColumnConstraints hgrow="SOMETIMES" prefWidth="500.0" />
+                           </columnConstraints>
+                           <rowConstraints>
+                              <RowConstraints minHeight="170.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="170.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="170.0" vgrow="SOMETIMES" />
+                              <RowConstraints minHeight="80.0" vgrow="NEVER" />
+                           </rowConstraints>
+                           <children>
+                              <TitledPane animated="false" collapsible="false" text="Steps">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyStepsField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyStepsGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <TitledPane animated="false" collapsible="false" text="Calories (kcal)" GridPane.columnIndex="1">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyCaloriesField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyCaloriesGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <TitledPane animated="false" collapsible="false" text="Protein (g)" GridPane.columnIndex="2">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyProteinField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyProteinGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <TitledPane animated="false" collapsible="false" text="Carbohydrates (g)" GridPane.rowIndex="1">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyCarbsField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyCarbsGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <TitledPane animated="false" collapsible="false" text="Fat (g)" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyFatField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyFatGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <TitledPane animated="false" collapsible="false" text="Water (L)" GridPane.columnIndex="2" GridPane.rowIndex="1">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyWaterField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyWaterGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <TitledPane animated="false" collapsible="false" text="Lap time (seconds)" GridPane.rowIndex="2">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyLapTimeField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyLapTimeGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <TitledPane animated="false" collapsible="false" text="Mile time (seconds)" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailyMileTimeField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailyMileTimeGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <TitledPane animated="false" collapsible="false" text="Sleep (hours)" GridPane.columnIndex="2" GridPane.rowIndex="2">
+                                 <content><VBox alignment="CENTER" spacing="4.0"><TextField fx:id="dailySleepField" alignment="CENTER" promptText="Enter amount; blank saves as 0" /><PieChart fx:id="dailySleepGoalChart" animated="false" labelsVisible="false" legendVisible="true" prefHeight="145.0" /></VBox></content>
+                              </TitledPane>
+                              <Button fx:id="dailySaveButton" mnemonicParsing="false" text="Save All Data"
+                                      GridPane.columnIndex="2" GridPane.halignment="RIGHT" GridPane.rowIndex="3" />
+                           </children>
+                        </GridPane>
+                     </children>
+                  </AnchorPane>
+               </content>
+               <font><Font size="24.0" /></font>
+            </TitledPane>
          </children>
       </AnchorPane>
    </children>
