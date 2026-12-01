@@ -1369,7 +1369,7 @@ public class Main extends Application {
 
     private static void setInputMetric(TextField field, Double value, boolean integer) {
         if (field != null) {
-            field.setText(value == null ? "" : formatNumber(value, integer));
+            field.setText(value == null ? "" : formatInputNumber(value, integer));
         }
     }
 
@@ -1406,6 +1406,12 @@ public class Main extends Application {
     private static String formatNumber(double value, boolean integer) {
         return integer
                 ? String.format(Locale.ROOT, "%,.0f", value)
+                : String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    private static String formatInputNumber(double value, boolean integer) {
+        return integer
+                ? String.format(Locale.ROOT, "%.0f", value)
                 : String.format(Locale.ROOT, "%.1f", value);
     }
 
@@ -1915,15 +1921,15 @@ public class Main extends Application {
                 return;
             }
             dailySaveButton.setDisable(false);
-            dailyStepsField.setText(formatNumber(steps, true));
-            dailyCaloriesField.setText(formatNumber(calories, true));
-            dailyProteinField.setText(formatNumber(protein, false));
-            dailyCarbsField.setText(formatNumber(carbs, false));
-            dailyFatField.setText(formatNumber(fat, false));
-            dailyWaterField.setText(formatNumber(water, false));
+            dailyStepsField.setText(formatInputNumber(steps, true));
+            dailyCaloriesField.setText(formatInputNumber(calories, true));
+            dailyProteinField.setText(formatInputNumber(protein, false));
+            dailyCarbsField.setText(formatInputNumber(carbs, false));
+            dailyFatField.setText(formatInputNumber(fat, false));
+            dailyWaterField.setText(formatInputNumber(water, false));
             dailyLapTimeField.setText(formatDuration(lapTime));
             dailyMileTimeField.setText(formatDuration(mileTime));
-            dailySleepField.setText(formatNumber(sleep, false));
+            dailySleepField.setText(formatInputNumber(sleep, false));
             setDataStatus("DailyOverview.fxml", "Saved all daily data for " + date + ".");
             loadBackendData("DailyOverview.fxml", ++dataLoadGeneration);
         });
