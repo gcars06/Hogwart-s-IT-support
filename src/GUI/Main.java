@@ -31,8 +31,10 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
@@ -53,7 +55,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.ListView;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
@@ -161,7 +162,11 @@ public class Main extends Application {
     @FXML private Label dailyStatusLabel;
     @FXML private Button dailySaveButton;
     @FXML private Label goalsDataStatusLabel;
-    @FXML private ListView<String> backendGoalsList;
+    @FXML private VBox dailyGoalsEditor;
+    @FXML private VBox weeklyGoalsEditor;
+    @FXML private VBox monthlyGoalsEditor;
+    @FXML private Button goalsSaveButton;
+    private final Map<String, TextField> goalValueFields = new LinkedHashMap<>();
 
     // Home and period summary labels.
 
@@ -236,7 +241,9 @@ public class Main extends Application {
             PeriodMetrics daily, PeriodMetrics weekly, PeriodMetrics monthly) {}
 
     private record LoadedViewData(
-            DashboardMetrics dashboard, PeriodMetrics period, List<String> goals) {}
+            DashboardMetrics dashboard, PeriodMetrics period, List<GoalEntry> goals) {}
+
+    private record GoalEntry(String name, double value) {}
 
     /** Enters through the lifecycle launcher so the backend is started first. */
     public static void main(String[] args) {
@@ -376,7 +383,7 @@ public class Main extends Application {
         Task<Void> goalsTask = new Task<>() {
             @Override
             protected Void call() throws IOException {
-                List<String> goals = fetchBackendGoals(activeUserId, LocalDate.now());
+                List<GoalEntry> goals = fetchBackendGoals(activeUserId, LocalDate.now());
                 if (goals.isEmpty()) {
                     for (String name : DEFAULT_GOAL_NAMES) {
                         JSONObject body = new JSONObject().put("goal",
@@ -923,26 +930,61 @@ public class Main extends Application {
             setTextFlowMessage(monthlyMileTimeSummaryFlow, message);
             setTextFlowMessage(monthlySleepSummaryFlow, message);
         } else if (GOALS_VIEW.equals(view)) {
-            setBackendGoalsMessage(message);
+            clearGoalEditors();
         }
     }
 
-    private void setBackendGoalsMessage(String message) {
-        if (backendGoalsList != null) {
-            backendGoalsList.getItems().clear();
-        }
-    }
-
-    private void displayBackendGoals(List<String> goals) {
-        if (backendGoalsList == null) {
-            throw new IllegalStateException("The Goals view list is missing.");
-        }
-        backendGoalsList.getItems().setAll(goals);
+    private void displayBackendGoals(List<GoalEntry> goals) {
+        clearGoalEditors();
         if (goals.isEmpty()) {
+            dailyGoalsEditor.getChildren().add(new Label("No saved goals."));
             setDataStatus(GOALS_VIEW, "No backend goals found.");
-        } else {
-            setDataStatus(GOALS_VIEW, "Loaded " + goals.size() + " backend goals.");
+            return;
         }
+
+        for (GoalEntry goal : goals) {
+            Label nameLabel = new Label(goal.name());
+            nameLabel.setFont(Font.font(BODY_FONT_SIZE));
+            nameLabel.setMinWidth(250.0);
+
+            TextField valueField = new TextField(formatNumber(goal.value(), false));
+            valueField.setFont(Font.font(BODY_FONT_SIZE));
+            valueField.setPromptText("Target value");
+            valueField.setPrefWidth(180.0);
+            valueField.setMaxWidth(180.0);
+
+            HBox row = new HBox(12.0, nameLabel, valueField);
+            row.setAlignment(Pos.CENTER_LEFT);
+            goalEditorFor(goal.name()).getChildren().add(row);
+            goalValueFields.put(goal.name(), valueField);
+        }
+        setDataStatus(GOALS_VIEW, "Loaded " + goals.size() + " backend goals.");
+    }
+
+    private VBox goalEditorFor(String name) {
+        String normalized = name.toLowerCase(Locale.ROOT);
+        if (normalized.startsWith("weekly ") || normalized.startsWith("weekly:")
+                || normalized.startsWith("weekly.") || normalized.startsWith("weekly_")) {
+            return weeklyGoalsEditor;
+        }
+        if (normalized.startsWith("monthly ") || normalized.startsWith("monthly:")
+                || normalized.startsWith("monthly.") || normalized.startsWith("monthly_")) {
+            return monthlyGoalsEditor;
+        }
+        return dailyGoalsEditor;
+    }
+
+    private void clearGoalEditors() {
+        if (dailyGoalsEditor != null) {
+            dailyGoalsEditor.getChildren().clear();
+        }
+        if (weeklyGoalsEditor != null) {
+            weeklyGoalsEditor.getChildren().clear();
+        }
+        if (monthlyGoalsEditor != null) {
+            monthlyGoalsEditor.getChildren().clear();
+        }
+        goalValueFields.clear();
     }
 
     private static void setLabelText(Label label, String text) {
@@ -1114,8 +1156,8 @@ public class Main extends Application {
                 readMetric(response, "hoursSlept"));
     }
 
-    /** Formats numeric goal records and remains compatible with older string responses. */
-    private static List<String> fetchBackendGoals(int userId, LocalDate date)
+    /** Reads numeric goal records and retains support for older string responses. */
+    private static List<GoalEntry> fetchBackendGoals(int userId, LocalDate date)
             throws IOException {
         JSONObject requestBody = new JSONObject().put("entryDate", date.toString());
         JSONObject response = sendIpcpRequest(IPCP_GET, userId, requestBody);
@@ -1124,12 +1166,12 @@ public class Main extends Application {
             throw new IOException("Backend response is missing the goals list.");
         }
 
-        List<String> goals = new ArrayList<>();
+        List<GoalEntry> goals = new ArrayList<>();
         for (int index = 0; index < goalsArray.length(); index++) {
             Object goal = goalsArray.opt(index);
             if (goal instanceof String text) {
                 if (!text.isBlank()) {
-                    goals.add(text);
+                    goals.add(new GoalEntry(text, 0.0));
                 }
                 continue;
             }
@@ -1139,7 +1181,7 @@ public class Main extends Application {
                     || !Double.isFinite(value.doubleValue()) || value.doubleValue() < 0) {
                 throw new IOException("Backend returned an invalid goal value.");
             }
-            goals.add(name + " : " + formatNumber(value.doubleValue(), false));
+            goals.add(new GoalEntry(name, value.doubleValue()));
         }
         return List.copyOf(goals);
     }
@@ -1385,11 +1427,81 @@ public class Main extends Application {
     }
 
     private void initializeGoalsView() {
-        if (backendGoalsList == null || goalsDataStatusLabel == null) {
+        if (goalsDataStatusLabel == null || dailyGoalsEditor == null
+                || weeklyGoalsEditor == null || monthlyGoalsEditor == null
+                || goalsSaveButton == null) {
             throw new IllegalStateException("A Goals view control is missing.");
         }
-        backendGoalsList.getItems().clear();
+        clearGoalEditors();
+        goalsSaveButton.setOnAction(event -> saveAllGoals());
         goalsDataStatusLabel.setText("Loading goals from backend...");
+    }
+
+    private void saveAllGoals() {
+        List<GoalEntry> updates = new ArrayList<>();
+        try {
+            for (Map.Entry<String, TextField> entry : goalValueFields.entrySet()) {
+                String rawValue = entry.getValue().getText().trim();
+                if (rawValue.isEmpty()) {
+                    continue;
+                }
+                double value = Double.parseDouble(rawValue);
+                if (!Double.isFinite(value) || value < 0) {
+                    throw new IllegalArgumentException(
+                            entry.getKey() + " must be finite and non-negative.");
+                }
+                updates.add(new GoalEntry(entry.getKey(), value));
+            }
+        } catch (NumberFormatException e) {
+            setDataStatus(GOALS_VIEW, "Goal values must be numeric.");
+            return;
+        } catch (IllegalArgumentException e) {
+            setDataStatus(GOALS_VIEW, e.getMessage());
+            return;
+        }
+
+        if (updates.isEmpty()) {
+            setDataStatus(GOALS_VIEW, "Enter at least one goal value to save.");
+            return;
+        }
+
+        int activeUserId = userId;
+        goalsSaveButton.setDisable(true);
+        setDataStatus(GOALS_VIEW, "Saving goals...");
+        Task<Void> saveTask = new Task<>() {
+            @Override
+            protected Void call() throws IOException {
+                for (GoalEntry goal : updates) {
+                    JSONObject body = new JSONObject().put("goal",
+                            new JSONObject().put("name", goal.name())
+                                    .put("value", goal.value()));
+                    sendIpcpRequest(IPCP_PUT, activeUserId, body);
+                }
+                return null;
+            }
+        };
+        saveTask.setOnSucceeded(event -> {
+            if (!GOALS_VIEW.equals(currentView)) {
+                return;
+            }
+            goalsSaveButton.setDisable(false);
+            setDataStatus(GOALS_VIEW, "Saved " + updates.size() + " goals.");
+            loadBackendData(GOALS_VIEW, ++dataLoadGeneration);
+        });
+        saveTask.setOnFailed(event -> {
+            if (!GOALS_VIEW.equals(currentView)) {
+                return;
+            }
+            goalsSaveButton.setDisable(false);
+            Throwable failure = saveTask.getException();
+            setDataStatus(GOALS_VIEW, failure == null || failure.getMessage() == null
+                    ? "Goals could not be saved."
+                    : failure.getMessage());
+        });
+
+        Thread worker = new Thread(saveTask, "goal-save");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     /** Sends all dated health fields together; blank fields preserve stored values. */
