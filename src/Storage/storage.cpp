@@ -470,3 +470,43 @@ bool Storage::get_goals(int user_id, std::vector<GoalData>& goals) {
     }
     return true;
 }
+
+//deleting users function
+bool Storage::delete_user_id(int user_id){
+    if(!check_user_id(user_id)){
+        return false;
+    }
+
+    const char* statements[] = {
+        "DELETE FROM Fitness WHERE user_id = ?;",
+        "DELETE FROM Nutrition WHERE user_id = ?;",
+        "DELETE FROM Sleep WHERE user_id = ?;",
+        "DELETE FROM Goals WHERE user_id = ?;",
+        "DELETE FROM Users WHERE user_id = ?;"
+    };
+    sqlite3_exec(db, "BEGIN;", nullptr, nullptr, nullptr);
+
+    for(const char* sql : statements){
+        sqlite3_stmt* statement = nullptr;
+        int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
+        if(result != SQLITE_OK){
+            sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+            return false;
+        }
+
+        sqlite3_bind_int(statement, 1, user_id);
+        result = sqlite3_step(statement);
+        sqlite3_finalize(statement);
+
+        if(result != SQLITE_DONE){
+            sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+            return false;
+        }
+    }
+
+    if(sqlite3_exec(db, "COMMIT;", nullptr, nullptr, nullptr) != SQLITE_OK){
+        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
+        return false;
+    }
+    return true;
+}
