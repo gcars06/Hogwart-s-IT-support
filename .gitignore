@@ -3,3 +3,5 @@ Health.db
 src/IPCP/test_server
 src/IPCP/IPCP
 src/GUI/target
+.vscode/launch.json
+.gitignore
