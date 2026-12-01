@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.text.Font?>
+<?import javafx.scene.text.Text?>
+<?import javafx.scene.text.TextFlow?>
+
+<VBox id="Weekly" prefHeight="1080.0" prefWidth="1920.0" xmlns="http://javafx.com/javafx/27.0.1.1" xmlns:fx="http://javafx.com/fxml/1">
+   <children>
+      <MenuBar VBox.vgrow="NEVER">
+         <menus>
+            <Menu mnemonicParsing="false" text="Home">
+               <items>
+                  <MenuItem mnemonicParsing="false" onAction="#navigate" text="Home" />
+                  <MenuItem fx:id="dailyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Daily" />
+                  <MenuItem fx:id="weeklyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Weekly" />
+                  <MenuItem fx:id="monthlyMenuItem" mnemonicParsing="false" onAction="#navigate" text="Monthly" />
+                  <MenuItem fx:id="goalsMenuItem" mnemonicParsing="false" onAction="#navigate" text="Goals" />
+                  <MenuItem fx:id="settingsMenuItem" mnemonicParsing="false" onAction="#navigate" text="Settings" />
+               </items>
+            </Menu>
+         </menus>
+      </MenuBar>
+      <AnchorPane maxHeight="-1.0" maxWidth="-1.0" prefHeight="720.0" prefWidth="1280.0" VBox.vgrow="ALWAYS">
+         <children>
+            <Label fx:id="periodOverviewStatusLabel" layoutX="20.0" layoutY="34.0"
+                   text="Loading data from backend..." />
+            <TextFlow id="WeeklyOverview" layoutX="860.0" layoutY="14.0" textAlignment="CENTER" AnchorPane.bottomAnchor="996.0" AnchorPane.leftAnchor="860.0" AnchorPane.rightAnchor="860.0" AnchorPane.topAnchor="14.0">
+               <children>
+                  <Text strokeType="OUTSIDE" strokeWidth="0.0" text="Weekly Overview" textAlignment="CENTER" wrappingWidth="184.13000106811523">
+                     <font>
+                        <Font size="24.0" />
+                     </font>
+                  </Text>
+               </children>
+            </TextFlow>
+            <GridPane id="MainGrid" hgap="36.0" vgap="8.0" layoutX="27.0" layoutY="73.0"
+                      AnchorPane.bottomAnchor="35.0" AnchorPane.leftAnchor="40.0"
+                      AnchorPane.rightAnchor="40.0" AnchorPane.topAnchor="75.0">
+              <columnConstraints>
+                <ColumnConstraints hgrow="SOMETIMES" prefWidth="500.0" />
+                <ColumnConstraints hgrow="ALWAYS" prefWidth="1200.0" />
+              </columnConstraints>
+              <rowConstraints>
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+                <RowConstraints minHeight="65.0" vgrow="SOMETIMES" />
+              </rowConstraints>
+              <children>
+                <Label text="Steps" />
+                <TextFlow fx:id="weeklyStepsSummaryFlow" GridPane.columnIndex="1">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+                <Label text="Calories (kcal)" GridPane.rowIndex="1" />
+                <TextFlow fx:id="weeklyCaloriesSummaryFlow" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+                <Label text="Protein (g)" GridPane.rowIndex="2" />
+                <TextFlow fx:id="weeklyProteinSummaryFlow" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+                <Label text="Carbohydrates (g)" GridPane.rowIndex="3" />
+                <TextFlow fx:id="weeklyCarbsSummaryFlow" GridPane.columnIndex="1" GridPane.rowIndex="3">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+                <Label text="Fat (g)" GridPane.rowIndex="4" />
+                <TextFlow fx:id="weeklyFatSummaryFlow" GridPane.columnIndex="1" GridPane.rowIndex="4">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+                <Label text="Average lap time (seconds)" GridPane.rowIndex="5" />
+                <TextFlow fx:id="weeklyLapTimeSummaryFlow" GridPane.columnIndex="1" GridPane.rowIndex="5">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+                <Label text="Average mile time (seconds)" GridPane.rowIndex="6" />
+                <TextFlow fx:id="weeklyMileTimeSummaryFlow" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+                <Label text="Sleep (hours)" GridPane.rowIndex="7" />
+                <TextFlow fx:id="weeklySleepSummaryFlow" GridPane.columnIndex="1" GridPane.rowIndex="7">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+                <Label text="Water (L)" GridPane.rowIndex="8" />
+                <TextFlow fx:id="weeklyWaterSummaryFlow" GridPane.columnIndex="1" GridPane.rowIndex="8">
+                  <children><Text text="No data"><font><Font size="25.0" /></font></Text></children>
+                </TextFlow>
+              </children>
+            </GridPane>
+         </children>
+      </AnchorPane>
+   </children>
+</VBox>
