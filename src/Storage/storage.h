@@ -67,6 +67,8 @@ class Storage {
         bool save_goal(int user_id, const std::string& goal_name, double goal_val);
         //Retrieves every named goal and its value for a user
         bool get_goals(int user_id, std::vector<GoalData>& goals);
+        //deleting users by ID
+        bool delete_user_id(int user_id);
 
 
     private:
