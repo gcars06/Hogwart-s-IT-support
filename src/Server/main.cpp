@@ -14,6 +14,8 @@
 #include <cstdint>
 #include <csignal>
 #include <cmath>
+#include <limits>
+#include <optional>
 
 #include "../IPCP/server/IPCP.hpp"
 #include "../Storage/storage.cpp"
@@ -177,8 +179,21 @@ put(const int32_t userID, const string * entry_date, const json_t & body)
     if(!valid)
         return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
 
-    if(!storage.save_daily_entry(userID, *entry_date, calories, protein, carbs,
-            fat, water, steps, lap_time, mile_time, hours_slept)) {
+    const double max_int = numeric_limits<int>::max();
+    if((steps && *steps > max_int) ||
+       (lap_time && *lap_time > max_int) ||
+       (mile_time && *mile_time > max_int))
+        return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
+
+    const bool saved =
+        storage.save_nutrition(userID, *entry_date,
+                calories.value_or(-1), protein.value_or(-1),
+                carbs.value_or(-1), fat.value_or(-1), water.value_or(-1)) &&
+        (!steps || storage.save_steps(userID, *entry_date, static_cast<int>(*steps))) &&
+        (!lap_time || storage.save_lap_time(userID, *entry_date, static_cast<int>(*lap_time))) &&
+        (!mile_time || storage.save_mile_time(userID, *entry_date, static_cast<int>(*mile_time))) &&
+        (!hours_slept || storage.save_hours_slept(userID, *entry_date, *hours_slept));
+    if(!saved) {
         const string msg = R"({"message": "Failed to upload daily health data to the database"})";
         return IPCPResponse(IPCP_VERSION, SERVER_ERROR, msg);
     }

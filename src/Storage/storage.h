@@ -55,14 +55,6 @@ class Storage {
         // ----------NUTRITION----------
         //saves nutrition facts
         bool save_nutrition(int user_id, const std::string& entry_date, double calories, double protein, double carbs, double fat, double water);
-        // Saves one dated health entry atomically; null values preserve existing fields.
-        bool save_daily_entry(int user_id, const std::string& entry_date,
-                std::optional<double> calories, std::optional<double> protein,
-                std::optional<double> carbs, std::optional<double> fat,
-                std::optional<double> water, std::optional<double> steps,
-                std::optional<double> lap_time_seconds,
-                std::optional<double> mile_time_seconds,
-                std::optional<double> hours_slept);
         //retreives ALL user nutrition facts 
         NutritionData get_nutrition(int user_id, const std::string& entry_date);
         // ----------SLEEP----------
@@ -73,8 +65,6 @@ class Storage {
         // ----------GOALS----------
         //saving goals 
         bool save_goal(int user_id, const std::string& goal_name, double goal_val);
-        //retrieve goals
-        double get_goal(int user_id, const std::string& goal_name);
         //Retrieves every named goal and its value for a user
         bool get_goals(int user_id, std::vector<GoalData>& goals);
 
