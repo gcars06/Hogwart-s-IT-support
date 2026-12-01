@@ -135,54 +135,53 @@ fetch_wrapper(const IPCPRequest & req)
 IPCPResponse
 put(const int32_t userID, const string * entry_date, const json_t & body)
 {
-    // Equivalent to a nested function
-    auto err = [](const string & type)
-    {
-        const string msg = R"({"message": "Failed to upload )" + type + R"( data to the database"})";
-    
-        return IPCPResponse(
-            /*version=*/IPCP_VERSION,
-            /*status=*/SERVER_ERROR,
-            /*body=*/msg
-        );
+    if(!body.contains("nutritionData") || !body.at("nutritionData").is_object() ||
+       !body.contains("fitnessData") || !body.at("fitnessData").is_object() ||
+       !body.contains("hoursSlept"))
+        return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
+
+    bool valid = true;
+    auto read_value = [&valid](const json_t& object, const string& key)
+            -> optional<double> {
+        if(!object.contains(key)) {
+            valid = false;
+            return nullopt;
+        }
+        const json_t& value = object.at(key);
+        if(value.is_null())
+            return nullopt;
+        if(!value.is_number()) {
+            valid = false;
+            return nullopt;
+        }
+        const double number = value.get<double>();
+        if(!isfinite(number) || number < 0) {
+            valid = false;
+            return nullopt;
+        }
+        return number;
     };
 
-    // ===================================================================== //
+    const json_t& nutrition = body.at("nutritionData");
+    const json_t& fitness = body.at("fitnessData");
+    const optional<double> calories = read_value(nutrition, "calories");
+    const optional<double> protein = read_value(nutrition, "protein");
+    const optional<double> carbs = read_value(nutrition, "carbs");
+    const optional<double> fat = read_value(nutrition, "fat");
+    const optional<double> water = read_value(nutrition, "water");
+    const optional<double> steps = read_value(fitness, "steps");
+    const optional<double> lap_time = read_value(fitness, "lapTimeSeconds");
+    const optional<double> mile_time = read_value(fitness, "mileTimeSeconds");
+    const json_t hours_object = {{"hoursSlept", body.at("hoursSlept")}};
+    const optional<double> hours_slept = read_value(hours_object, "hoursSlept");
+    if(!valid)
+        return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
 
-    // A water-only request must leave the other nutrition values unchanged.
-    if(body.contains("water"))
-    {
-        // This payload contains only entryDate and water.
-        if(body.size() != 2 || !body.at("water").is_number())
-            return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
-
-        const double water = body.at("water").get<double>();
-        if(!isfinite(water) || water < 0)
-            return IPCPResponse(IPCP_VERSION, BAD_REQUEST);
-
-        if(!storage.save_nutrition(userID, *entry_date, -1, -1, -1, -1, water))
-            return err("water");
-
-        return IPCPResponse(IPCP_VERSION, OK_NO_CONTENT);
+    if(!storage.save_daily_entry(userID, *entry_date, calories, protein, carbs,
+            fat, water, steps, lap_time, mile_time, hours_slept)) {
+        const string msg = R"({"message": "Failed to upload daily health data to the database"})";
+        return IPCPResponse(IPCP_VERSION, SERVER_ERROR, msg);
     }
-
-    if(!storage.save_nutrition(
-        /*user_id=*/userID,
-        /*entry_date=*/*entry_date,
-        /*calories=*/body.at("nutritionData").at("calories").get<double>(),
-        /*protein=*/body.at("nutritionData").at("protein").get<double>(),
-        /*carbs=*/body.at("nutritionData").at("carbs").get<double>(),
-        /*fat=*/body.at("nutritionData").at("fat").get<double>(),
-        /*water=*/body.at("nutritionData").value("water", -1.0)
-    )) return err("nutrition");
-
-    if((!storage.save_steps(userID, *entry_date, body.at("fitnessData").at("steps").get<double>())) ||
-       (!storage.save_lap_time(userID, *entry_date, body.at("fitnessData").at("lapTimeSeconds").get<double>())) ||
-       (!storage.save_mile_time(userID, *entry_date, body.at("fitnessData").at("mileTimeSeconds").get<double>()))
-    ) return err("fitness");
-
-    if(!storage.save_hours_slept(userID, *entry_date, body.at("hoursSlept").get<double>()))
-        return err("sleep");
 
     return IPCPResponse(
         /*version=*/IPCP_VERSION,
@@ -233,17 +232,6 @@ put_wrapper(const IPCPRequest & req)
 
 } // IPCPResponse put_wrapper()
 
-IPCPResponse
-delete_account(IPCPRequest & req)
-{
-    if(!GLOBAL userID_valid)
-        return IPCPResponse(IPCP_VERSION, OK_NO_CONTENT);
-
-    return storage.delete_user_id(req.userID) ?
-        IPCPResponse(IPCP_VERSION, OK_NO_CONTENT) :
-        IPCPResponse(IPCP_VERSION, SERVER_ERROR, R"({"message": "Failed to delete account"})"_json);
-}
-
 [[noreturn]] void
 listen(void)
 {
@@ -274,7 +262,7 @@ listen(void)
                 res = put_wrapper(req);
                 break;
             case DELETE:
-                res = delete_account(req);
+                // Still need to implement
                 break;
             case LOGIN:
                 res = account::login(req);

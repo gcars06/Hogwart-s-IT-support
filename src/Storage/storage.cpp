@@ -2,6 +2,7 @@
 
 #include "storage.h"
 #include <iostream>
+#include <initializer_list>
 using namespace std;
 
 //Constructor
@@ -305,6 +306,71 @@ bool Storage::save_nutrition(int user_id, const std::string& entry_date, double 
     return result == SQLITE_DONE;
 }
 
+bool Storage::save_daily_entry(int user_id, const std::string& entry_date,
+        optional<double> calories, optional<double> protein,
+        optional<double> carbs, optional<double> fat, optional<double> water,
+        optional<double> steps, optional<double> lap_time_seconds,
+        optional<double> mile_time_seconds, optional<double> hours_slept) {
+    if (!initialized || sqlite3_exec(db, "BEGIN IMMEDIATE", nullptr, nullptr, nullptr) != SQLITE_OK)
+        return false;
+
+    auto execute = [&](const char* sql, initializer_list<optional<double>> values) {
+        sqlite3_stmt* statement = nullptr;
+        int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
+        if (result != SQLITE_OK)
+            return false;
+
+        sqlite3_bind_int(statement, 1, user_id);
+        sqlite3_bind_text(statement, 2, entry_date.c_str(), -1, SQLITE_TRANSIENT);
+        int index = 3;
+        for (const optional<double>& value : values) {
+            if (value) {
+                sqlite3_bind_double(statement, index, *value);
+            } else {
+                sqlite3_bind_null(statement, index);
+            }
+            ++index;
+        }
+
+        result = sqlite3_step(statement);
+        sqlite3_finalize(statement);
+        return result == SQLITE_DONE;
+    };
+
+    const bool saved =
+        execute(R"(
+            INSERT INTO Nutrition(user_id, entry_date, calories, protein, carbs, fat, water)
+            VALUES(?1, ?2, COALESCE(?3, 0), COALESCE(?4, 0), COALESCE(?5, 0),
+                   COALESCE(?6, 0), COALESCE(?7, 0))
+            ON CONFLICT(user_id, entry_date) DO UPDATE SET
+                calories = CASE WHEN ?3 IS NULL THEN calories ELSE excluded.calories END,
+                protein = CASE WHEN ?4 IS NULL THEN protein ELSE excluded.protein END,
+                carbs = CASE WHEN ?5 IS NULL THEN carbs ELSE excluded.carbs END,
+                fat = CASE WHEN ?6 IS NULL THEN fat ELSE excluded.fat END,
+                water = CASE WHEN ?7 IS NULL THEN water ELSE excluded.water END
+        )", {calories, protein, carbs, fat, water}) &&
+        execute(R"(
+            INSERT INTO Fitness(user_id, entry_date, steps, lap_time_seconds, mile_time_seconds)
+            VALUES(?1, ?2, COALESCE(?3, 0), ?4, ?5)
+            ON CONFLICT(user_id, entry_date) DO UPDATE SET
+                steps = CASE WHEN ?3 IS NULL THEN steps ELSE excluded.steps END,
+                lap_time_seconds = CASE WHEN ?4 IS NULL THEN lap_time_seconds ELSE excluded.lap_time_seconds END,
+                mile_time_seconds = CASE WHEN ?5 IS NULL THEN mile_time_seconds ELSE excluded.mile_time_seconds END
+        )", {steps, lap_time_seconds, mile_time_seconds}) &&
+        execute(R"(
+            INSERT INTO Sleep(user_id, entry_date, hours_slept)
+            VALUES(?1, ?2, COALESCE(?3, 0))
+            ON CONFLICT(user_id, entry_date) DO UPDATE SET
+                hours_slept = CASE WHEN ?3 IS NULL THEN hours_slept ELSE excluded.hours_slept END
+        )", {hours_slept});
+
+    if (!saved || sqlite3_exec(db, "COMMIT", nullptr, nullptr, nullptr) != SQLITE_OK) {
+        sqlite3_exec(db, "ROLLBACK", nullptr, nullptr, nullptr);
+        return false;
+    }
+    return true;
+}
+
 //getter for Nutrition data
 NutritionData Storage::get_nutrition(int user_id, const string& entry_date){
     if(!initialized)
@@ -498,46 +564,6 @@ bool Storage::get_goals(int user_id, std::vector<GoalData>& goals) {
     if(result != SQLITE_DONE) {
         cerr << "Database error retrieving goals: " << sqlite3_errmsg(db) << endl;
         goals.clear();
-        return false;
-    }
-    return true;
-}
-
-//deleting users function
-bool Storage::delete_user_id(int user_id){
-    if(!check_user_id(user_id)){
-        return false;
-    }
-
-    const char* statements[] = {
-        "DELETE FROM Fitness WHERE user_id = ?;",
-        "DELETE FROM Nutrition WHERE user_id = ?;",
-        "DELETE FROM Sleep WHERE user_id = ?;",
-        "DELETE FROM Goals WHERE user_id = ?;",
-        "DELETE FROM Users WHERE user_id = ?;"
-    };
-    sqlite3_exec(db, "BEGIN;", nullptr, nullptr, nullptr);
-
-    for(const char* sql : statements){
-        sqlite3_stmt* statement = nullptr;
-        int result = sqlite3_prepare_v2(db, sql, -1, &statement, nullptr);
-        if(result != SQLITE_OK){
-            sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
-            return false;
-        }
-
-        sqlite3_bind_int(statement, 1, user_id);
-        result = sqlite3_step(statement);
-        sqlite3_finalize(statement);
-
-        if(result != SQLITE_DONE){
-            sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
-            return false;
-        }
-    }
-
-    if(sqlite3_exec(db, "COMMIT;", nullptr, nullptr, nullptr) != SQLITE_OK){
-        sqlite3_exec(db, "ROLLBACK;", nullptr, nullptr, nullptr);
         return false;
     }
     return true;
